@@ -1,0 +1,92 @@
+# Runs on every push and pull request:
+#   tests-linux  the Core tests in the Docker test container
+#   windows      build, all tests, and ByteBough-Setup.exe (downloadable from the run's Artifacts)
+# Pushing a tag like v0.2.0 also runs:
+#   release      a DRAFT GitHub release with ByteBough-Setup.exe attached; you press Publish
+#
+# These jobs never commit or push to the repository.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+
+# Read-only by default. Only the release job below may write, and only to create the release.
+permissions:
+  contents: read
+
+jobs:
+  tests-linux:
+    name: Core tests (Linux, Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the test container
+        run: docker compose -f docker/compose.yaml run --rm tests
+
+  windows:
+    name: Build, test and installer (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Pick the version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.Substring(1) }
+          else { $v = "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
+          "value=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $v"
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test
+        run: dotnet test -c Release --no-build
+
+      - name: Make sure Inno Setup is installed
+        shell: pwsh
+        run: |
+          $found = (Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue) -or (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")
+          if (-not $found) { choco install innosetup --no-progress -y }
+
+      - name: Build ByteBough-Setup.exe
+        shell: pwsh
+        run: ./installer/build-installer.ps1 -Version '${{ steps.version.outputs.value }}'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ByteBough-Setup
+          path: artifacts/ByteBough-Setup.exe
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests-linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ByteBough-Setup
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: >
+          gh release create "$TAG" ByteBough-Setup.exe
+          --repo "$GITHUB_REPOSITORY"
+          --draft
+          --title "ByteBough ${TAG#v}"
+          --generate-notes

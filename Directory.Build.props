@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <!-- Local builds are "0.0.0-dev". CI and installer builds pass the real version with -p:Version=. -->
+    <Version>0.0.0-dev</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Known-vulnerable package warnings stay visible but don't break the build. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>

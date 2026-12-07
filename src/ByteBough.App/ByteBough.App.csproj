@@ -17,6 +17,9 @@
     <!-- Unpackaged: a normal .exe, no MSIX. The Windows App SDK runtime ships inside the app folder. -->
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Without this, `dotnet publish` leaves out ByteBough.pri (the compiled XAML), and the
+         published app crashes at start-up with 0xC000027B. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
   </PropertyGroup>
 
   <ItemGroup>
