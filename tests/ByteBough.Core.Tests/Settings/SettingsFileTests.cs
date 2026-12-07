@@ -28,6 +28,22 @@ public class SettingsFileTests
         Assert.Equal(settings, SettingsFile.Load(SettingsFile.ToJson(settings)));
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"saveFullResults\": false, \"resultsFolder\": \"D:\\\\Scans\"}")]
+    public void Old_settings_files_check_for_updates(string json)
+    {
+        Assert.True(SettingsFile.Load(json).CheckForUpdates);
+    }
+
+    [Fact]
+    public void Turning_update_checks_off_is_kept()
+    {
+        var settings = new AppSettings(CheckForUpdates: false);
+
+        Assert.False(SettingsFile.Load(SettingsFile.ToJson(settings)).CheckForUpdates);
+    }
+
     [Fact]
     public void Blank_folder_means_the_default_folder()
     {
