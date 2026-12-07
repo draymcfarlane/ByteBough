@@ -21,6 +21,7 @@ src/ByteBough.Core        net10.0, NO Windows APIs: model, labels, duplicates, v
 src/ByteBough.Windows     net10.0-windows: scanners, installed apps, Recycle Bin/move executor, drives, elevation
 src/ByteBough.App         WinUI 3 app: screens + view models
 tests/ByteBough.Core.Tests xUnit; must pass on Linux (Docker) and Windows
+tests/ByteBough.Windows.Tests xUnit for ByteBough.Windows; Windows only (not in Docker), temp folders only
 docker/                   Dockerfile(s) + compose for tests
 docs/                     design.md, designs/
 ```
