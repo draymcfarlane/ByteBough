@@ -1,6 +1,7 @@
 using ByteBough.Core.Explorer;
 using ByteBough.Core.Formatting;
 using ByteBough.Core.Scanning;
+using ByteBough.Core.Scans;
 using ByteBough.Core.Tests.Fakes;
 using static ByteBough.Core.Tests.Fakes.TestScan;
 
@@ -131,5 +132,25 @@ public class SelectionTests
         selection.Clear();
         Assert.Equal(0, selection.Count);
         Assert.Equal(0, selection.TotalSize);
+    }
+
+    [Fact]
+    public async Task Items_that_become_unselectable_are_dropped()
+    {
+        // During a live scan a ticked folder can turn out to hold a System item that was found after the tick.
+        var root = await SampleAsync();
+        var selection = new Selection();
+        var documents = Find(root, @"Users\you\Documents");
+        var temp = Find(root, @"Users\you\AppData\Local\Temp");
+        Assert.True(selection.TryAdd(documents));
+        Assert.True(selection.TryAdd(temp));
+
+        TreeLabeler.Apply(root, new StubLabeler(@"C:\Windows", @"C:\Users\you\Documents\report_v1.docx"));
+
+        Assert.Equal(1, selection.RemoveUnselectable());
+        Assert.False(selection.IsSelected(documents));
+        Assert.True(selection.IsSelected(temp));
+        Assert.Equal(1, selection.Count);
+        Assert.Equal(0, selection.RemoveUnselectable());
     }
 }

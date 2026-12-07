@@ -51,6 +51,12 @@ public sealed class Selection
 
     public void Clear() => _selected.Clear();
 
+    /// <summary>
+    /// Unticks items that can no longer be selected: while a scan runs, a ticked folder can turn out to hold
+    /// a System item, or turn out unreadable, after it was ticked. Returns how many were unticked.
+    /// </summary>
+    public int RemoveUnselectable() => _selected.RemoveWhere(node => !CanSelect(node));
+
     /// <summary>True if <paramref name="node"/> or a folder above it is ticked.</summary>
     public bool IsSelected(ScanNode node)
     {

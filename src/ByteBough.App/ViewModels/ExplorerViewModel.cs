@@ -317,6 +317,7 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
         }
 
         _tree = tree;
+        _selection.RemoveUnselectable();
         Rows.Clear();
         for (int i = 0; i < tree.Rows.Count; i++)
         {
@@ -349,7 +350,16 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
         }
 
         RefreshChosen();
-        RefreshSelectionText();
+
+        // Safety rule 3: something found since the last tick can make a ticked folder unselectable.
+        if (_selection.RemoveUnselectable() > 0)
+        {
+            RefreshSelection();
+        }
+        else
+        {
+            RefreshSelectionText();
+        }
     }
 
     private void RefreshSelection()
