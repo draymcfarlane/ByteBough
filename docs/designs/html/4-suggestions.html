@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteBough — Suggestions</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#121417}
+a{color:#5BD68A}a:hover{color:#8BE6AC}
+</style>
+</head>
+<body>
+<div id="dc-root"></div>
+<template id="dc-template">
+<div style="width: 100%; min-height: 960px; box-sizing: border-box; background: #121417; color: #ECEEF1; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,system-ui,sans-serif; font-size: 13px; display: flex; flex-direction: column">
+  <header style="height: 36px; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; background: #0E1013; border-bottom: 1px solid #23272D">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A3A9B2">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5BD68A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22V9"/><path d="M12 13l-5-4"/><path d="M12 11l5-5"/><circle cx="6" cy="8" r="2"/><circle cx="18" cy="5" r="2"/></svg>
+      ByteBough
+    </div>
+    <div style="display: flex">
+      <button aria-label="Minimize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#8211;</button>
+      <button aria-label="Maximize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 12px">&#9633;</button>
+      <button aria-label="Close" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#10005;</button>
+    </div>
+  </header>
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <nav aria-label="Main" style="flex: 1 1 180px; max-width: 200px; box-sizing: border-box; padding: 16px 10px; background: #17191D; border-right: 1px solid #23272D; display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+        <a href="{{n.href}}" style="{{n.style}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+      <div style="padding: 24px 28px 16px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+          <div>
+            <h1 style="margin: 0 0 4px; font-size: 26px; font-weight: 600">Suggestions for C:\</h1>
+            <p style="margin: 0; color: #A3A9B2; font-size: 14px">Nothing is selected until you tick it. System files never show up here.</p>
+          </div>
+          <div style="text-align: right">
+            <div style="font-size: 12px; color: #A3A9B2">You could free up to</div>
+            <div style="font-size: 26px; font-weight: 600; color: #5BD68A">43 GB</div>
+          </div>
+        </div>
+        <div role="tablist" aria-label="Filter" style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+            <button role="tab" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="flex: 1; padding: 0 28px 20px; display: flex; flex-direction: column; gap: 16px">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+          <section style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; overflow: hidden">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; background: #20242A; border-bottom: 1px solid #2E333A">
+              <input type="checkbox" aria-label="Select all in {{g.title}}" checked="{{g.all}}" style="accent-color: #5BD68A; width: 16px; height: 16px; margin: 0">
+              <span style="{{g.chip}}">{{g.title}}</span>
+              <span style="flex: 1 1 200px; color: #A3A9B2">{{g.note}}</span>
+              <span style="font-weight: 600">{{g.total}}</span>
+            </div>
+            <sc-for list="{{g.items}}" as="i" hint-placeholder-count="2">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #262A30">
+                <input type="checkbox" aria-label="Select {{i.name}}" checked="{{i.on}}" style="accent-color: #5BD68A; width: 16px; height: 16px; margin: 0; flex: none">
+                <div style="flex: 1; min-width: 0">
+                  <div style="font-weight: 500; overflow-wrap: anywhere">{{i.name}}</div>
+                  <div style="color: #A3A9B2; font-size: 12px; overflow-wrap: anywhere">{{i.why}}</div>
+                </div>
+                <span style="width: 70px; text-align: right; flex: none; font-variant-numeric: tabular-nums">{{i.size}}</span>
+              </div>
+            </sc-for>
+          </section>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: #17191D; border-top: 1px solid #23272D">
+        <div><strong>5 items selected</strong> <span style="color: #A3A9B2">· 10.7 GB</span></div>
+        <a href="5-cleanup-review.html" style="padding: 10px 18px; border-radius: 6px; background: #5BD68A; color: #0E1A12; font-weight: 600; text-decoration: none">Clean up…</a>
+      </div>
+    </main>
+  </div>
+</div>
+</template>
+<script type="text/plain" id="dc-logic">
+class Component extends DCLogic {
+  renderVals() {
+    const items = [['Home','Main.dc.html'],['Explorer','Explorer.dc.html'],['Suggestions','Suggestions.dc.html'],['History','History.dc.html'],['Settings','Settings.dc.html']];
+    const nav = items.map(([label, href]) => ({ label, href, style: 'display:block;padding:10px 12px;border-radius:6px;text-decoration:none;font-weight:500;' + (label === 'Suggestions' ? 'background:#23302A;color:#5BD68A' : 'color:#C9CDD3') }));
+    const tabs = ['All · 43 GB', 'Safe caches', 'Duplicates', 'Likely versions', 'Old downloads', 'Largest files'].map((label, i) => ({
+      label, on: i === 0 ? 'true' : 'false',
+      style: 'padding:7px 14px;border-radius:16px;font:inherit;' + (i === 0 ? 'background:#23302A;border:1px solid #2F4A39;color:#5BD68A;font-weight:600' : 'background:#1C1F24;border:1px solid #2E333A;color:#C9CDD3')
+    }));
+    const chip = (bg, fg) => 'padding:3px 9px;border-radius:4px;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg;
+    return {
+      nav, tabs,
+      groups: [
+        { title: 'Safe caches', chip: chip('#1D3533', '#6EE0D3'), note: 'Apps rebuild these when needed', total: '10.7 GB', all: true, items: [
+          { name: 'npm cache', why: 'C:\\Users\\you\\AppData\\Local\\npm-cache', size: '6.1 GB', on: true },
+          { name: 'Windows temp files', why: 'C:\\Users\\you\\AppData\\Local\\Temp · older than 7 days', size: '3.2 GB', on: true },
+          { name: 'Chrome cache', why: 'Close Chrome first. Signed-in sites stay signed in', size: '1.4 GB', on: true }
+        ] },
+        { title: 'Duplicates', chip: chip('#1F2A40', '#9CBBFF'), note: 'Exact copies, matched by file contents', total: '2.2 GB', all: false, items: [
+          { name: 'ubuntu-24.04.iso (2 copies)', why: 'Keeping Downloads\\ubuntu-24.04.iso · removing Desktop\\ubuntu-24.04 (1).iso', size: '2.1 GB', on: false },
+          { name: 'IMG_2041.jpg (3 copies)', why: 'Keeping Pictures\\2026 · removing 2 copies in Downloads', size: '9 MB', on: false }
+        ] },
+        { title: 'Likely versions', chip: chip('#2E2540', '#CDB0FF'), note: 'Guessed from names and dates. Check before removing', total: '41 MB', all: true, items: [
+          { name: 'report_v1.docx … report_v12.docx', why: 'Keeping the newest: report_v13.docx (Nov 30)', size: '38 MB', on: true },
+          { name: 'Resume_final.pdf, Resume_final2.pdf', why: 'Keeping the newest: Resume_FINAL_real.pdf', size: '3 MB', on: true }
+        ] },
+        { title: 'Old downloads', chip: chip('#3A3020', '#F5C77A'), note: 'In Downloads and not opened in over a year', total: '30 GB', all: false, items: [
+          { name: '18 installers for apps you already have', why: 'e.g. SteamSetup.exe, vlc-3.0.21-win64.exe', size: '4.2 GB', on: false },
+          { name: '311 other files', why: 'Last opened before Dec 2025 · review in Explorer', size: '25.8 GB', on: false }
+        ] }
+      ]
+    };
+  }
+}
+</script>
+<script>
+// Tiny stand-in for the design canvas runtime, so each screen opens as a normal web page.
+(function () {
+  const tplEl = document.getElementById('dc-template');
+  const code = document.getElementById('dc-logic').textContent;
+  class DCLogic {
+    constructor(props) { this.props = props || {}; this.state = {}; }
+    setState(s) { this.state = Object.assign({}, this.state, s); render(); }
+    forceUpdate() { render(); }
+  }
+  const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
+  const comp = new Component({});
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const lookup = (path, scope) => {
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), scope);
+  };
+  const interp = (s, scope) => s.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  function processChildren(parent, scope) { Array.from(parent.childNodes).forEach(n => processNode(n, scope)); }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) { if (node.nodeValue.includes('{{')) node.nodeValue = interp(node.nodeValue, scope); return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'sc-for') {
+      const list = lookup(node.getAttribute('list').replace(/[{}]/g, ''), scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const frag = document.createDocumentFragment();
+      list.forEach((item, i) => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = node.innerHTML;
+        processChildren(wrap, Object.assign({}, scope, { [as]: item, $index: i }));
+        while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+      });
+      node.replaceWith(frag);
+      return;
+    }
+    if (tag === 'sc-if') {
+      const v = lookup(node.getAttribute('value').replace(/[{}]/g, ''), scope);
+      if (!v) { node.remove(); return; }
+      processChildren(node, scope);
+      node.replaceWith(...Array.from(node.childNodes));
+      return;
+    }
+    Array.from(node.attributes).forEach(a => {
+      if (!a.value.includes('{{')) return;
+      const whole = a.value.match(/^\{\{\s*([^}]+?)\s*\}\}$/);
+      if (a.name.startsWith('on')) {
+        node.removeAttribute(a.name);
+        const fn = whole && lookup(whole[1], scope);
+        if (typeof fn === 'function') node.addEventListener(a.name.slice(2), fn);
+        return;
+      }
+      if (whole && (a.name === 'checked' || a.name === 'disabled')) {
+        const v = !!lookup(whole[1], scope);
+        node.removeAttribute(a.name);
+        if (v) node.setAttribute(a.name, '');
+        node[a.name] = v;
+        return;
+      }
+      node.setAttribute(a.name, interp(a.value, scope));
+    });
+    processChildren(node, scope);
+  }
+  function render() {
+    const scope = comp.renderVals();
+    const root = document.createElement('div');
+    root.innerHTML = tplEl.innerHTML;
+    processChildren(root, scope);
+    const mount = document.getElementById('dc-root');
+    mount.replaceChildren(...Array.from(root.childNodes));
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

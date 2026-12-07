@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteBough — Explorer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#121417}
+a{color:#5BD68A}a:hover{color:#8BE6AC}
+</style>
+</head>
+<body>
+<div id="dc-root"></div>
+<template id="dc-template">
+<div style="width: 100%; min-height: 820px; box-sizing: border-box; background: #121417; color: #ECEEF1; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,system-ui,sans-serif; font-size: 13px; display: flex; flex-direction: column">
+  <header style="height: 36px; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; background: #0E1013; border-bottom: 1px solid #23272D">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A3A9B2">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5BD68A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22V9"/><path d="M12 13l-5-4"/><path d="M12 11l5-5"/><circle cx="6" cy="8" r="2"/><circle cx="18" cy="5" r="2"/></svg>
+      ByteBough
+    </div>
+    <div style="display: flex">
+      <button aria-label="Minimize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#8211;</button>
+      <button aria-label="Maximize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 12px">&#9633;</button>
+      <button aria-label="Close" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#10005;</button>
+    </div>
+  </header>
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <nav aria-label="Main" style="flex: 1 1 180px; max-width: 200px; box-sizing: border-box; padding: 16px 10px; background: #17191D; border-right: 1px solid #23272D; display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+        <a href="{{n.href}}" style="{{n.style}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #23272D">
+        <div style="flex: 1 1 260px; color: #A3A9B2">C:\ <span style="color: #6B727C">›</span> Users <span style="color: #6B727C">›</span> <span style="color: #ECEEF1; font-weight: 600">you</span></div>
+        <label style="display: flex; align-items: center; gap: 8px; background: #1C1F24; border: 1px solid #2E333A; border-radius: 6px; padding: 0 10px; height: 34px; flex: 0 1 240px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A3A9B2" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" placeholder="Find a file or folder" aria-label="Search" style="flex: 1; min-width: 0; background: none; border: 0; color: #ECEEF1; font: inherit; outline: none">
+        </label>
+        <button style="height: 34px; padding: 0 14px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Rescan</button>
+      </div>
+      <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 0">
+        <section aria-label="Folder tree" style="flex: 3 1 460px; min-width: 0; border-right: 1px solid #23272D; display: flex; flex-direction: column">
+          <div style="display: flex; gap: 10px; padding: 8px 16px; font-size: 11px; color: #A3A9B2; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid #23272D">
+            <span style="flex: 1">Name</span><span style="width: 130px">Label</span><span style="width: 70px; text-align: right">Size</span><span style="width: 60px">Share</span>
+          </div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+            <div style="{{r.rowStyle}}">
+              <div style="{{r.indent}}">
+                <span style="width: 12px; color: #8A919B; flex: none">{{r.arrow}}</span>
+                <input type="checkbox" aria-label="Select {{r.name}}" checked="{{r.checked}}" disabled="{{r.locked}}" style="accent-color: #5BD68A; width: 15px; height: 15px; flex: none; margin: 0">
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.name}}</span>
+              </div>
+              <span style="width: 130px; flex: none"><span style="{{r.chipStyle}}">{{r.chip}}</span></span>
+              <span style="width: 70px; text-align: right; flex: none; font-variant-numeric: tabular-nums">{{r.size}}</span>
+              <span style="width: 60px; flex: none; height: 5px; background: #2E333A; border-radius: 3px; overflow: hidden"><span style="{{r.bar}}"></span></span>
+            </div>
+          </sc-for>
+        </section>
+        <section aria-label="Chart and details" style="flex: 2 1 320px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center">
+            <div role="img" aria-label="Pie chart of C:\Users\you, 126 GB: Downloads 56%, AppData 17%, Documents 11%, Videos 9%, other 7%" style="width: 180px; height: 180px; border-radius: 50%; background: conic-gradient(#F5B95A 0 56.3%, #4FD1C5 56.3% 73.8%, #7AA7FF 73.8% 84.9%, #C49BFF 84.9% 93.6%, #5C636D 93.6% 100%); display: flex; align-items: center; justify-content: center; flex: none">
+              <div style="width: 104px; height: 104px; border-radius: 50%; background: #121417; display: flex; flex-direction: column; align-items: center; justify-content: center">
+                <div style="font-size: 20px; font-weight: 600">126 GB</div>
+                <div style="font-size: 11px; color: #A3A9B2">Users\you</div>
+              </div>
+            </div>
+            <div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{legend}}" as="l" hint-placeholder-count="5">
+                <button style="display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 2px 0; color: #ECEEF1; font: inherit; text-align: left">
+                  <span style="{{l.dot}}"></span><span style="flex: 1">{{l.name}}</span><span style="color: #A3A9B2">{{l.size}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600">Downloads</h2>
+              <span style="font-size: 18px; font-weight: 600">71 GB</span>
+            </div>
+            <span style="align-self: flex-start; padding: 2px 8px; border-radius: 4px; background: #3A3020; color: #F5C77A; font-size: 12px; font-weight: 500">Mostly untouched for 1+ year</span>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; color: #A3A9B2">
+              <span>Files</span><span style="color: #ECEEF1">4,120</span>
+              <span>Folders</span><span style="color: #ECEEF1">37</span>
+              <span>Last changed</span><span style="color: #ECEEF1">Dec 1, 2026</span>
+              <span>Path</span><span style="color: #ECEEF1; overflow-wrap: anywhere">C:\Users\you\Downloads</span>
+            </div>
+            <div style="border-top: 1px solid #2E333A; padding-top: 10px; color: #C9CDD3; line-height: 1.45"><strong style="color: #ECEEF1">Why this label:</strong> 30 GB of files here haven't been opened since 2025. 18 installers (.exe, .msi) are for apps that are already installed.</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <button style="padding: 8px 12px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Open in File Explorer</button>
+              <a href="4-suggestions.html" style="padding: 8px 12px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; text-decoration: none">See suggestions</a>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: #17191D; border-top: 1px solid #23272D">
+        <div><strong>3 items selected</strong> <span style="color: #A3A9B2">· 9.3 GB · System items can't be selected</span></div>
+        <div style="display: flex; gap: 10px">
+          <button style="padding: 10px 16px; border-radius: 6px; background: none; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Clear selection</button>
+          <a href="5-cleanup-review.html" style="padding: 10px 18px; border-radius: 6px; background: #5BD68A; color: #0E1A12; font-weight: 600; text-decoration: none">Clean up…</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</template>
+<script type="text/plain" id="dc-logic">
+class Component extends DCLogic {
+  renderVals() {
+    const items = [['Home','Main.dc.html'],['Explorer','Explorer.dc.html'],['Suggestions','Suggestions.dc.html'],['History','History.dc.html'],['Settings','Settings.dc.html']];
+    const nav = items.map(([label, href]) => ({ label, href, style: 'display:block;padding:10px 12px;border-radius:6px;text-decoration:none;font-weight:500;' + (label === 'Explorer' ? 'background:#23302A;color:#5BD68A' : 'color:#C9CDD3') }));
+    const chips = {
+      sys: ['#3A2224', '#F4A3A6'], cache: ['#1D3533', '#6EE0D3'], app: ['#1F2A40', '#9CBBFF'],
+      ver: ['#2E2540', '#CDB0FF'], old: ['#3A3020', '#F5C77A'], you: ['#262A30', '#C9CDD3']
+    };
+    const row = (depth, arrow, name, kind, chip, size, pct, opts = {}) => {
+      const c = chips[kind];
+      return {
+        name, arrow, chip, size,
+        checked: !!opts.checked, locked: kind === 'sys',
+        rowStyle: 'display:flex;align-items:center;gap:10px;padding:0 16px;height:34px;border-bottom:1px solid #1E2126;' + (opts.selected ? 'background:#1E2A23;' : '') + (kind === 'sys' ? 'color:#A3A9B2;' : ''),
+        indent: 'flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding-left:' + depth * 18 + 'px',
+        chipStyle: 'display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:500;white-space:nowrap;background:' + c[0] + ';color:' + c[1],
+        bar: 'display:block;height:100%;width:' + pct + '%;background:#5BD68A'
+      };
+    };
+    const dot = (col) => 'width:10px;height:10px;border-radius:2px;flex:none;background:' + col;
+    return {
+      nav,
+      rows: [
+        row(0, '▾', 'C:\\', 'you', 'Drive', '412 GB', 100),
+        row(1, '▸', 'Windows', 'sys', 'System', '38 GB', 9),
+        row(1, '▸', 'Program Files', 'app', 'Installed apps', '27 GB', 7),
+        row(1, '▾', 'Users\\you', 'you', 'Your files', '126 GB', 31),
+        row(2, '▸', 'Downloads', 'old', 'Old downloads', '71 GB', 56, { selected: true }),
+        row(2, '▾', 'AppData', 'you', 'App data', '22 GB', 17),
+        row(3, '▸', 'Roaming\\XyzEditor', 'app', 'Xyz Editor', '9.0 GB', 41),
+        row(3, '▸', 'Local\\npm-cache', 'cache', 'Cache · safe', '6.1 GB', 28, { checked: true }),
+        row(3, '▸', 'Local\\Temp', 'cache', 'Temp · safe', '3.2 GB', 15, { checked: true }),
+        row(2, '▾', 'Documents', 'you', 'Your files', '14 GB', 11),
+        row(3, ' ', 'report_v1 … v12.docx', 'ver', 'Older versions', '38 MB', 1, { checked: true }),
+        row(2, '▸', 'Videos', 'you', 'Your files', '11 GB', 9),
+        row(1, ' ', 'pagefile.sys', 'sys', 'System', '16 GB', 4),
+        row(1, ' ', 'hiberfil.sys', 'sys', 'System', '12 GB', 3)
+      ],
+      legend: [
+        { name: 'Downloads', size: '71 GB', dot: dot('#F5B95A') },
+        { name: 'AppData', size: '22 GB', dot: dot('#4FD1C5') },
+        { name: 'Documents', size: '14 GB', dot: dot('#7AA7FF') },
+        { name: 'Videos', size: '11 GB', dot: dot('#C49BFF') },
+        { name: 'Other', size: '8 GB', dot: dot('#5C636D') }
+      ]
+    };
+  }
+}
+</script>
+<script>
+// Tiny stand-in for the design canvas runtime, so each screen opens as a normal web page.
+(function () {
+  const tplEl = document.getElementById('dc-template');
+  const code = document.getElementById('dc-logic').textContent;
+  class DCLogic {
+    constructor(props) { this.props = props || {}; this.state = {}; }
+    setState(s) { this.state = Object.assign({}, this.state, s); render(); }
+    forceUpdate() { render(); }
+  }
+  const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
+  const comp = new Component({});
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const lookup = (path, scope) => {
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), scope);
+  };
+  const interp = (s, scope) => s.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  function processChildren(parent, scope) { Array.from(parent.childNodes).forEach(n => processNode(n, scope)); }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) { if (node.nodeValue.includes('{{')) node.nodeValue = interp(node.nodeValue, scope); return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'sc-for') {
+      const list = lookup(node.getAttribute('list').replace(/[{}]/g, ''), scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const frag = document.createDocumentFragment();
+      list.forEach((item, i) => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = node.innerHTML;
+        processChildren(wrap, Object.assign({}, scope, { [as]: item, $index: i }));
+        while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+      });
+      node.replaceWith(frag);
+      return;
+    }
+    if (tag === 'sc-if') {
+      const v = lookup(node.getAttribute('value').replace(/[{}]/g, ''), scope);
+      if (!v) { node.remove(); return; }
+      processChildren(node, scope);
+      node.replaceWith(...Array.from(node.childNodes));
+      return;
+    }
+    Array.from(node.attributes).forEach(a => {
+      if (!a.value.includes('{{')) return;
+      const whole = a.value.match(/^\{\{\s*([^}]+?)\s*\}\}$/);
+      if (a.name.startsWith('on')) {
+        node.removeAttribute(a.name);
+        const fn = whole && lookup(whole[1], scope);
+        if (typeof fn === 'function') node.addEventListener(a.name.slice(2), fn);
+        return;
+      }
+      if (whole && (a.name === 'checked' || a.name === 'disabled')) {
+        const v = !!lookup(whole[1], scope);
+        node.removeAttribute(a.name);
+        if (v) node.setAttribute(a.name, '');
+        node[a.name] = v;
+        return;
+      }
+      node.setAttribute(a.name, interp(a.value, scope));
+    });
+    processChildren(node, scope);
+  }
+  function render() {
+    const scope = comp.renderVals();
+    const root = document.createElement('div');
+    root.innerHTML = tplEl.innerHTML;
+    processChildren(root, scope);
+    const mount = document.getElementById('dc-root');
+    mount.replaceChildren(...Array.from(root.childNodes));
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

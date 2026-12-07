@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteBough — Settings</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#121417}
+a{color:#5BD68A}a:hover{color:#8BE6AC}
+</style>
+</head>
+<body>
+<div id="dc-root"></div>
+<template id="dc-template">
+<div style="width: 100%; min-height: 900px; box-sizing: border-box; background: #121417; color: #ECEEF1; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,system-ui,sans-serif; font-size: 13px; display: flex; flex-direction: column">
+  <header style="height: 36px; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; background: #0E1013; border-bottom: 1px solid #23272D">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A3A9B2">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5BD68A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22V9"/><path d="M12 13l-5-4"/><path d="M12 11l5-5"/><circle cx="6" cy="8" r="2"/><circle cx="18" cy="5" r="2"/></svg>
+      ByteBough
+    </div>
+    <div style="display: flex">
+      <button aria-label="Minimize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#8211;</button>
+      <button aria-label="Maximize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 12px">&#9633;</button>
+      <button aria-label="Close" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#10005;</button>
+    </div>
+  </header>
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <nav aria-label="Main" style="flex: 1 1 200px; max-width: 240px; box-sizing: border-box; padding: 16px 10px; background: #17191D; border-right: 1px solid #23272D; display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+        <a href="{{n.href}}" style="{{n.style}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <main style="flex: 999 1 560px; min-width: 0; padding: 32px 36px; display: flex; flex-direction: column; gap: 18px; max-width: 860px">
+      <h1 style="margin: 0 0 4px; font-size: 26px; font-weight: 600">Settings</h1>
+      <section style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Scanning</h2>
+        <label style="display: flex; align-items: flex-start; gap: 12px"><input type="checkbox" checked style="accent-color: #5BD68A; width: 16px; height: 16px; margin: 2px 0 0"><span><span style="font-weight: 500">Fast scan</span><br><span style="color: #A3A9B2">Reads the drive's file index directly. Asks for admin each time ByteBough starts.</span></span></label>
+        <div>
+          <div style="font-weight: 500; margin-bottom: 8px">Never scan these folders</div>
+          <div style="border: 1px solid #2E333A; border-radius: 8px">
+            <sc-for list="{{excluded}}" as="e" hint-placeholder-count="2">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #262A30">
+                <span style="flex: 1; font-family: 'Cascadia Mono',Consolas,monospace; font-size: 12px; overflow-wrap: anywhere">{{e.path}}</span>
+                <button aria-label="Remove {{e.path}}" style="background: none; border: 0; color: #A3A9B2; font: inherit">Remove</button>
+              </div>
+            </sc-for>
+          </div>
+          <button style="margin-top: 8px; padding: 7px 12px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Add folder…</button>
+        </div>
+      </section>
+      <section style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Clean-up</h2>
+        <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+          <legend style="font-weight: 500; padding: 0; margin-bottom: 8px">Default destination</legend>
+          <label style="display: flex; align-items: center; gap: 10px"><input type="radio" name="d" checked style="accent-color: #5BD68A; width: 16px; height: 16px; margin: 0"> Recycle Bin</label>
+          <label style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><input type="radio" name="d" style="accent-color: #5BD68A; width: 16px; height: 16px; margin: 0"> A folder: <span style="font-family: 'Cascadia Mono',Consolas,monospace; font-size: 12px; color: #A3A9B2">E:\Archive</span> <button style="padding: 5px 10px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Change…</button></label>
+        </fieldset>
+        <label style="display: flex; align-items: center; gap: 12px"><input type="checkbox" checked style="accent-color: #5BD68A; width: 16px; height: 16px; margin: 0"> Skip files too big for the Recycle Bin instead of asking</label>
+        <div style="display: flex; gap: 10px; align-items: center; color: #A3A9B2"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A3A9B2" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg> ByteBough always asks you to confirm twice. This can't be turned off.</div>
+      </section>
+      <section style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Labels</h2>
+        <label style="display: flex; align-items: flex-start; gap: 12px"><input type="checkbox" checked style="accent-color: #5BD68A; width: 16px; height: 16px; margin: 2px 0 0"><span><span style="font-weight: 500">Download new folder rules automatically</span><br><span style="color: #A3A9B2">Only rules are downloaded. Your file names and paths never leave this PC. Last updated Dec 5.</span></span></label>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button style="padding: 7px 12px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Check for new rules</button>
+          <button style="padding: 7px 12px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Mark a folder as mine…</button>
+        </div>
+      </section>
+      <section style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+        <div><h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Appearance</h2><span style="color: #A3A9B2">ByteBough 0.1.0</span></div>
+        <div role="radiogroup" aria-label="Theme" style="display: flex; background: #121417; border: 1px solid #2E333A; border-radius: 8px; padding: 3px">
+          <sc-for list="{{themes}}" as="t" hint-placeholder-count="3">
+            <button role="radio" aria-checked="{{t.on}}" style="{{t.style}}">{{t.label}}</button>
+          </sc-for>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</template>
+<script type="text/plain" id="dc-logic">
+class Component extends DCLogic {
+  renderVals() {
+    const items = [['Home','Main.dc.html'],['Explorer','Explorer.dc.html'],['Suggestions','Suggestions.dc.html'],['History','History.dc.html'],['Settings','Settings.dc.html']];
+    const nav = items.map(([label, href]) => ({ label, href, style: 'display:block;padding:10px 12px;border-radius:6px;text-decoration:none;font-weight:500;' + (label === 'Settings' ? 'background:#23302A;color:#5BD68A' : 'color:#C9CDD3') }));
+    const themes = ['System', 'Dark', 'Light'].map((label) => ({
+      label, on: label === 'Dark' ? 'true' : 'false',
+      style: 'padding:6px 14px;border-radius:6px;border:0;font:inherit;' + (label === 'Dark' ? 'background:#23302A;color:#5BD68A;font-weight:600' : 'background:none;color:#C9CDD3')
+    }));
+    return {
+      nav, themes,
+      excluded: [{ path: 'E:\\Recording\\Raw' }, { path: 'C:\\Users\\you\\OneDrive' }]
+    };
+  }
+}
+</script>
+<script>
+// Tiny stand-in for the design canvas runtime, so each screen opens as a normal web page.
+(function () {
+  const tplEl = document.getElementById('dc-template');
+  const code = document.getElementById('dc-logic').textContent;
+  class DCLogic {
+    constructor(props) { this.props = props || {}; this.state = {}; }
+    setState(s) { this.state = Object.assign({}, this.state, s); render(); }
+    forceUpdate() { render(); }
+  }
+  const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
+  const comp = new Component({});
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const lookup = (path, scope) => {
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), scope);
+  };
+  const interp = (s, scope) => s.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  function processChildren(parent, scope) { Array.from(parent.childNodes).forEach(n => processNode(n, scope)); }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) { if (node.nodeValue.includes('{{')) node.nodeValue = interp(node.nodeValue, scope); return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'sc-for') {
+      const list = lookup(node.getAttribute('list').replace(/[{}]/g, ''), scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const frag = document.createDocumentFragment();
+      list.forEach((item, i) => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = node.innerHTML;
+        processChildren(wrap, Object.assign({}, scope, { [as]: item, $index: i }));
+        while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+      });
+      node.replaceWith(frag);
+      return;
+    }
+    if (tag === 'sc-if') {
+      const v = lookup(node.getAttribute('value').replace(/[{}]/g, ''), scope);
+      if (!v) { node.remove(); return; }
+      processChildren(node, scope);
+      node.replaceWith(...Array.from(node.childNodes));
+      return;
+    }
+    Array.from(node.attributes).forEach(a => {
+      if (!a.value.includes('{{')) return;
+      const whole = a.value.match(/^\{\{\s*([^}]+?)\s*\}\}$/);
+      if (a.name.startsWith('on')) {
+        node.removeAttribute(a.name);
+        const fn = whole && lookup(whole[1], scope);
+        if (typeof fn === 'function') node.addEventListener(a.name.slice(2), fn);
+        return;
+      }
+      if (whole && (a.name === 'checked' || a.name === 'disabled')) {
+        const v = !!lookup(whole[1], scope);
+        node.removeAttribute(a.name);
+        if (v) node.setAttribute(a.name, '');
+        node[a.name] = v;
+        return;
+      }
+      node.setAttribute(a.name, interp(a.value, scope));
+    });
+    processChildren(node, scope);
+  }
+  function render() {
+    const scope = comp.renderVals();
+    const root = document.createElement('div');
+    root.innerHTML = tplEl.innerHTML;
+    processChildren(root, scope);
+    const mount = document.getElementById('dc-root');
+    mount.replaceChildren(...Array.from(root.childNodes));
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

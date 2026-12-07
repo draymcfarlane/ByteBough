@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteBough — First run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#121417}
+a{color:#5BD68A}a:hover{color:#8BE6AC}
+</style>
+</head>
+<body>
+<div id="dc-root"></div>
+<template id="dc-template">
+<div style="width: 100%; min-height: 820px; box-sizing: border-box; background: #121417; color: #ECEEF1; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,system-ui,sans-serif; font-size: 14px; display: flex; flex-direction: column">
+  <header style="height: 36px; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; background: #0E1013; border-bottom: 1px solid #23272D">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A3A9B2">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5BD68A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22V9"/><path d="M12 13l-5-4"/><path d="M12 11l5-5"/><circle cx="6" cy="8" r="2"/><circle cx="18" cy="5" r="2"/></svg>
+      ByteBough
+    </div>
+    <div style="display: flex">
+      <button aria-label="Minimize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#8211;</button>
+      <button aria-label="Maximize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 12px">&#9633;</button>
+      <button aria-label="Close" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#10005;</button>
+    </div>
+  </header>
+  <main style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px 24px">
+    <div style="width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#5BD68A" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 22V9"/><path d="M12 13l-5-4"/><path d="M12 11l5-5"/><circle cx="6" cy="8" r="2"/><circle cx="18" cy="5" r="2"/></svg>
+        <h1 style="margin: 0; font-size: 32px; font-weight: 600">Welcome to ByteBough</h1>
+        <p style="margin: 0; color: #A3A9B2; font-size: 15px; line-height: 1.5">Find what's filling your drives, learn what each folder is, and clear the clutter without guessing.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <sc-for list="{{points}}" as="p" hint-placeholder-count="3">
+          <div style="display: flex; gap: 14px; align-items: flex-start; background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; padding: 16px 18px">
+            <div style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: #23302A; color: #5BD68A; display: flex; align-items: center; justify-content: center; font-weight: 600">{{p.n}}</div>
+            <div>
+              <div style="font-weight: 600; margin-bottom: 2px">{{p.title}}</div>
+              <div style="color: #A3A9B2; line-height: 1.45">{{p.body}}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="background: #1E2420; border: 1px solid #2F4A39; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div>
+          <div style="font-weight: 600; margin-bottom: 4px">Turn on fast scan?</div>
+          <div style="color: #B9C2BC; line-height: 1.45">Fast scan reads the drive's file index directly, so a full drive takes seconds, not minutes. Windows will ask for admin permission. ByteBough only reads, and nothing leaves your PC.</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">
+          <a href="1-home.html" style="padding: 10px 18px; border-radius: 6px; background: #5BD68A; color: #0E1A12; font-weight: 600; text-decoration: none">Use fast scan</a>
+          <a href="1-home.html" style="padding: 10px 18px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font-weight: 500; text-decoration: none">Standard scan for now</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</template>
+<script type="text/plain" id="dc-logic">
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      points: [
+        { n: '1', title: 'Scan', body: 'See every drive and folder by size, as a tree and a chart.' },
+        { n: '2', title: 'Understand', body: 'Each folder is labeled: part of Windows, owned by an app, a cache, or yours.' },
+        { n: '3', title: 'Clean up safely', body: 'Pick what to remove. It goes to the Recycle Bin or a folder you choose, and you confirm twice.' }
+      ]
+    };
+  }
+}
+</script>
+<script>
+// Tiny stand-in for the design canvas runtime, so each screen opens as a normal web page.
+(function () {
+  const tplEl = document.getElementById('dc-template');
+  const code = document.getElementById('dc-logic').textContent;
+  class DCLogic {
+    constructor(props) { this.props = props || {}; this.state = {}; }
+    setState(s) { this.state = Object.assign({}, this.state, s); render(); }
+    forceUpdate() { render(); }
+  }
+  const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
+  const comp = new Component({});
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const lookup = (path, scope) => {
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), scope);
+  };
+  const interp = (s, scope) => s.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  function processChildren(parent, scope) { Array.from(parent.childNodes).forEach(n => processNode(n, scope)); }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) { if (node.nodeValue.includes('{{')) node.nodeValue = interp(node.nodeValue, scope); return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'sc-for') {
+      const list = lookup(node.getAttribute('list').replace(/[{}]/g, ''), scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const frag = document.createDocumentFragment();
+      list.forEach((item, i) => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = node.innerHTML;
+        processChildren(wrap, Object.assign({}, scope, { [as]: item, $index: i }));
+        while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+      });
+      node.replaceWith(frag);
+      return;
+    }
+    if (tag === 'sc-if') {
+      const v = lookup(node.getAttribute('value').replace(/[{}]/g, ''), scope);
+      if (!v) { node.remove(); return; }
+      processChildren(node, scope);
+      node.replaceWith(...Array.from(node.childNodes));
+      return;
+    }
+    Array.from(node.attributes).forEach(a => {
+      if (!a.value.includes('{{')) return;
+      const whole = a.value.match(/^\{\{\s*([^}]+?)\s*\}\}$/);
+      if (a.name.startsWith('on')) {
+        node.removeAttribute(a.name);
+        const fn = whole && lookup(whole[1], scope);
+        if (typeof fn === 'function') node.addEventListener(a.name.slice(2), fn);
+        return;
+      }
+      if (whole && (a.name === 'checked' || a.name === 'disabled')) {
+        const v = !!lookup(whole[1], scope);
+        node.removeAttribute(a.name);
+        if (v) node.setAttribute(a.name, '');
+        node[a.name] = v;
+        return;
+      }
+      node.setAttribute(a.name, interp(a.value, scope));
+    });
+    processChildren(node, scope);
+  }
+  function render() {
+    const scope = comp.renderVals();
+    const root = document.createElement('div');
+    root.innerHTML = tplEl.innerHTML;
+    processChildren(root, scope);
+    const mount = document.getElementById('dc-root');
+    mount.replaceChildren(...Array.from(root.childNodes));
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

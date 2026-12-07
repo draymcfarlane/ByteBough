@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteBough — Clean-up result</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#121417}
+a{color:#5BD68A}a:hover{color:#8BE6AC}
+</style>
+</head>
+<body>
+<div id="dc-root"></div>
+<template id="dc-template">
+<div style="width: 100%; min-height: 820px; box-sizing: border-box; background: #121417; color: #ECEEF1; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,system-ui,sans-serif; font-size: 14px; display: flex; flex-direction: column">
+  <header style="height: 36px; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; background: #0E1013; border-bottom: 1px solid #23272D">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A3A9B2">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5BD68A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22V9"/><path d="M12 13l-5-4"/><path d="M12 11l5-5"/><circle cx="6" cy="8" r="2"/><circle cx="18" cy="5" r="2"/></svg>
+      ByteBough
+    </div>
+    <div style="display: flex">
+      <button aria-label="Minimize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#8211;</button>
+      <button aria-label="Maximize" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 12px">&#9633;</button>
+      <button aria-label="Close" style="width: 46px; height: 36px; background: none; border: 0; color: #A3A9B2; font-size: 14px">&#10005;</button>
+    </div>
+  </header>
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <nav aria-label="Main" style="flex: 1 1 200px; max-width: 240px; box-sizing: border-box; padding: 16px 10px; background: #17191D; border-right: 1px solid #23272D; display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+        <a href="{{n.href}}" style="{{n.style}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <main style="flex: 999 1 560px; min-width: 0; padding: 40px 36px; display: flex; justify-content: center">
+      <div style="width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="width: 52px; height: 52px; border-radius: 50%; background: #23302A; display: flex; align-items: center; justify-content: center; flex: none">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5BD68A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>
+          </div>
+          <div>
+            <h1 style="margin: 0 0 4px; font-size: 28px; font-weight: 600">Freed 10.7 GB on C:</h1>
+            <p style="margin: 0; color: #A3A9B2">5 items moved to the Recycle Bin · 1 skipped</p>
+          </div>
+        </div>
+        <div style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; color: #A3A9B2; font-size: 13px"><span>C: Windows</span><span>64 GB free → <strong style="color: #5BD68A">74.7 GB free</strong></span></div>
+          <div style="height: 10px; background: #2E333A; border-radius: 5px; overflow: hidden; display: flex"><div style="width: 84.3%; background: #8A919B"></div><div style="width: 2.2%; background: #5BD68A"></div></div>
+          <div style="font-size: 12px; color: #A3A9B2">The green part is what you freed. Space comes back fully once you empty the Recycle Bin.</div>
+        </div>
+        <section>
+          <h2 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">What happened</h2>
+          <div style="background: #1C1F24; border: 1px solid #2E333A; border-radius: 10px">
+            <sc-for list="{{done}}" as="d" hint-placeholder-count="6">
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid #262A30">
+                <span style="flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere">{{d.name}}</span>
+                <span style="{{d.statusStyle}}">{{d.status}}</span>
+                <span style="width: 70px; text-align: right; color: #C9CDD3">{{d.size}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">
+          <a href="3-explorer.html" style="padding: 10px 18px; border-radius: 6px; background: #5BD68A; color: #0E1A12; font-weight: 600; text-decoration: none">Back to Explorer</a>
+          <button style="padding: 10px 16px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; font: inherit">Open Recycle Bin</button>
+          <a href="7-history.html" style="padding: 10px 16px; border-radius: 6px; background: #23272D; border: 1px solid #3A4048; color: #ECEEF1; text-decoration: none">View in History</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</template>
+<script type="text/plain" id="dc-logic">
+class Component extends DCLogic {
+  renderVals() {
+    const items = [['Home','Main.dc.html'],['Explorer','Explorer.dc.html'],['Suggestions','Suggestions.dc.html'],['History','History.dc.html'],['Settings','Settings.dc.html']];
+    const nav = items.map(([label, href]) => ({ label, href, style: 'display:block;padding:10px 12px;border-radius:6px;text-decoration:none;font-weight:500;' + (label === 'Explorer' ? 'background:#23302A;color:#5BD68A' : 'color:#C9CDD3') }));
+    const ok = 'padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500;background:#23302A;color:#7FE0A3';
+    const skip = 'padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500;background:#3A3020;color:#F5C77A';
+    return {
+      nav,
+      done: [
+        { name: 'npm cache', status: 'In Recycle Bin', statusStyle: ok, size: '6.1 GB' },
+        { name: 'Windows temp files', status: 'In Recycle Bin', statusStyle: ok, size: '3.2 GB' },
+        { name: 'Chrome cache', status: 'In Recycle Bin', statusStyle: ok, size: '1.4 GB' },
+        { name: 'report_v1.docx … report_v12.docx', status: 'In Recycle Bin', statusStyle: ok, size: '38 MB' },
+        { name: 'Resume_final.pdf, Resume_final2.pdf', status: 'In Recycle Bin', statusStyle: ok, size: '3 MB' },
+        { name: 'old-backup.vhdx', status: 'Skipped: too big for Recycle Bin', statusStyle: skip, size: '18 GB' }
+      ]
+    };
+  }
+}
+</script>
+<script>
+// Tiny stand-in for the design canvas runtime, so each screen opens as a normal web page.
+(function () {
+  const tplEl = document.getElementById('dc-template');
+  const code = document.getElementById('dc-logic').textContent;
+  class DCLogic {
+    constructor(props) { this.props = props || {}; this.state = {}; }
+    setState(s) { this.state = Object.assign({}, this.state, s); render(); }
+    forceUpdate() { render(); }
+  }
+  const Component = new Function('DCLogic', code + '\nreturn Component;')(DCLogic);
+  const comp = new Component({});
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const lookup = (path, scope) => {
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), scope);
+  };
+  const interp = (s, scope) => s.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  function processChildren(parent, scope) { Array.from(parent.childNodes).forEach(n => processNode(n, scope)); }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) { if (node.nodeValue.includes('{{')) node.nodeValue = interp(node.nodeValue, scope); return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'sc-for') {
+      const list = lookup(node.getAttribute('list').replace(/[{}]/g, ''), scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const frag = document.createDocumentFragment();
+      list.forEach((item, i) => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = node.innerHTML;
+        processChildren(wrap, Object.assign({}, scope, { [as]: item, $index: i }));
+        while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+      });
+      node.replaceWith(frag);
+      return;
+    }
+    if (tag === 'sc-if') {
+      const v = lookup(node.getAttribute('value').replace(/[{}]/g, ''), scope);
+      if (!v) { node.remove(); return; }
+      processChildren(node, scope);
+      node.replaceWith(...Array.from(node.childNodes));
+      return;
+    }
+    Array.from(node.attributes).forEach(a => {
+      if (!a.value.includes('{{')) return;
+      const whole = a.value.match(/^\{\{\s*([^}]+?)\s*\}\}$/);
+      if (a.name.startsWith('on')) {
+        node.removeAttribute(a.name);
+        const fn = whole && lookup(whole[1], scope);
+        if (typeof fn === 'function') node.addEventListener(a.name.slice(2), fn);
+        return;
+      }
+      if (whole && (a.name === 'checked' || a.name === 'disabled')) {
+        const v = !!lookup(whole[1], scope);
+        node.removeAttribute(a.name);
+        if (v) node.setAttribute(a.name, '');
+        node[a.name] = v;
+        return;
+      }
+      node.setAttribute(a.name, interp(a.value, scope));
+    });
+    processChildren(node, scope);
+  }
+  function render() {
+    const scope = comp.renderVals();
+    const root = document.createElement('div');
+    root.innerHTML = tplEl.innerHTML;
+    processChildren(root, scope);
+    const mount = document.getElementById('dc-root');
+    mount.replaceChildren(...Array.from(root.childNodes));
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>
