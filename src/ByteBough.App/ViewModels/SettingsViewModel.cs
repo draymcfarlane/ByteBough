@@ -1,0 +1,104 @@
+using ByteBough.App.Services;
+using ByteBough.Core.Formatting;
+using ByteBough.Core.Scans;
+using ByteBough.Core.Settings;
+using ByteBough.Windows.Folders;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml.Controls;
+
+namespace ByteBough.App.ViewModels;
+
+/// <summary>Settings. Phase 1 has only the Scan results section: what to save and where.</summary>
+public sealed partial class SettingsViewModel(
+    SettingsService settings,
+    ScanResultsStore results,
+    FolderLocationInfo locations,
+    IFolderPicker folderPicker) : ObservableObject
+{
+    public const string CloudWarning = "This folder syncs to the cloud, so your file and folder names would leave this PC.";
+    public const string NetworkError = "ByteBough can't save results to a network folder. Pick a folder on this PC.";
+
+    private bool _loading;
+
+    /// <summary>On: whole scans are saved and reopen without scanning. Off: only a summary is kept.</summary>
+    [ObservableProperty]
+    public partial bool SaveFullResults { get; set; }
+
+    [ObservableProperty]
+    public partial string ResultsFolder { get; set; } = "";
+
+    /// <summary>"Saved results use 140 MB".</summary>
+    [ObservableProperty]
+    public partial string SavedText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasMessage { get; set; }
+
+    [ObservableProperty]
+    public partial string MessageText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial InfoBarSeverity MessageSeverity { get; set; }
+
+    public async Task LoadAsync()
+    {
+        var current = settings.Current;
+        _loading = true;
+        SaveFullResults = current.SaveFullResults;
+        _loading = false;
+
+        var folder = current.ResultsFolder ?? results.DefaultResultsFolder;
+        ResultsFolder = folder;
+
+        // Both touch the disk, so neither runs on the UI thread.
+        var (problem, savedBytes) = await Task.Run(() => (Check(folder), results.SavedBytes()));
+        ShowProblem(problem);
+        SavedText = savedBytes > 0 ? $"Saved results use {ByteSize.Format(savedBytes)}" : "No saved results yet";
+    }
+
+    partial void OnSaveFullResultsChanged(bool value)
+    {
+        if (!_loading)
+        {
+            settings.Save(settings.Current with { SaveFullResults = value });
+        }
+    }
+
+    [RelayCommand]
+    private async Task ChangeFolderAsync()
+    {
+        if (await folderPicker.PickFolderAsync() is not { } folder)
+        {
+            return;
+        }
+
+        var problem = await Task.Run(() => Check(folder));
+        if (problem == SaveFolderProblem.NetworkFolder)
+        {
+            // Refused: keep the folder that was there.
+            ShowProblem(problem);
+            return;
+        }
+
+        // Picking ByteBough's own folder again goes back to "the default", so it follows %LOCALAPPDATA%.
+        var isDefault = string.Equals(Path.GetFullPath(folder).TrimEnd('\\'),
+            Path.GetFullPath(results.DefaultResultsFolder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        settings.Save(settings.Current with { ResultsFolder = isDefault ? null : folder });
+        ResultsFolder = folder;
+        ShowProblem(problem);
+    }
+
+    private SaveFolderProblem Check(string folder) =>
+        SaveFolderCheck.Check(folder, locations.CloudRoots(), locations.IsNetworkDrive(folder));
+
+    private void ShowProblem(SaveFolderProblem problem)
+    {
+        (HasMessage, MessageText, MessageSeverity) = problem switch
+        {
+            SaveFolderProblem.NetworkFolder => (true, NetworkError, InfoBarSeverity.Error),
+            SaveFolderProblem.CloudSynced => (true, CloudWarning, InfoBarSeverity.Warning),
+            _ => (false, "", InfoBarSeverity.Informational),
+        };
+    }
+}

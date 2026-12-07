@@ -89,6 +89,16 @@ public sealed class ScanNode
         _logicalSize = logicalSize;
     }
 
+    /// <summary>Sets the file and folder counts directly, for a tree read back from a saved results file.</summary>
+    internal void SetCounts(long files, long folders)
+    {
+        _fileCount = files;
+        _folderCount = folders;
+    }
+
+    /// <summary>Forgets the "contains a System item" mark, before the tree is labeled again.</summary>
+    internal void ClearContainsSystem() => _containsSystem = false;
+
     /// <summary>Adds totals found directly in this folder to it and to every folder above it.</summary>
     internal void AddToSelfAndAncestors(long sizeOnDisk, long logicalSize, long files, long folders)
     {

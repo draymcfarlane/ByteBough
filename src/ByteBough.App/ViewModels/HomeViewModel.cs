@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using ByteBough.App.Services;
 using ByteBough.Core.Drives;
 using ByteBough.Core.Paths;
+using ByteBough.Core.Scans;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -10,7 +11,8 @@ namespace ByteBough.App.ViewModels;
 /// <summary>Home: pick a drive or a folder to scan, or reopen a recent scan.</summary>
 public sealed partial class HomeViewModel(
     IDriveProvider driveProvider,
-    RecentScansStore recentScans,
+    ScanResultsStore results,
+    ScanService scanService,
     AppState appState,
     NavigationService navigation,
     IFolderPicker folderPicker) : ObservableObject
@@ -25,12 +27,22 @@ public sealed partial class HomeViewModel(
     [ObservableProperty]
     public partial bool IsLoadingDrives { get; set; }
 
+    /// <summary>True while a saved scan is being read from disk.</summary>
+    [ObservableProperty]
+    public partial bool IsOpeningResults { get; set; }
+
     public async Task LoadAsync()
     {
+        // Checking that each saved file still exists touches the disk, so do it off the UI thread.
+        var recent = await Task.Run(() => results.Recent
+            .Select(scan => (Scan: scan, HasFile: scan.ResultFile is { } file && File.Exists(file)))
+            .ToList());
+
         RecentScans.Clear();
-        foreach (var scan in recentScans.Items)
+        foreach (var (scan, hasFile) in recent)
         {
-            RecentScans.Add(new RecentScanViewModel(scan, appState.FindResults(scan.Path) is not null, OpenRecent));
+            var canOpen = hasFile || appState.FindResults(scan.Path) is not null;
+            RecentScans.Add(new RecentScanViewModel(scan, canOpen, OpenRecent));
         }
 
         HasRecentScans = RecentScans.Count > 0;
@@ -65,15 +77,46 @@ public sealed partial class HomeViewModel(
         }
     }
 
-    private void OpenRecent(RecentScanViewModel item)
+    private async void OpenRecent(RecentScanViewModel item)
     {
-        if (appState.FindResults(item.Path) is { } session)
+        if (IsOpeningResults)
+        {
+            return;
+        }
+
+        // Results from this run are still in memory; otherwise read the saved file.
+        var session = appState.FindResults(item.Path);
+        if (session is null && item.Scan.ResultFile is not null)
+        {
+            IsOpeningResults = true;
+            try
+            {
+                session = await scanService.OpenSavedAsync(item.Scan);
+            }
+            catch (Exception)
+            {
+                // Labeling the saved tree failed (for example, the installed-apps list couldn't be read): scan again below.
+                session = null;
+            }
+            finally
+            {
+                IsOpeningResults = false;
+            }
+
+            if (session is not null)
+            {
+                appState.KeepResults(session);
+            }
+        }
+
+        if (session is not null)
         {
             appState.CurrentSession = session;
             navigation.Navigate(PageKeys.Explorer);
         }
         else
         {
+            // No results to show (summary only, or the file is gone or damaged): scan it again.
             StartScan(item.Path);
         }
     }

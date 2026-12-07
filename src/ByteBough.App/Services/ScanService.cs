@@ -7,16 +7,17 @@ using ByteBough.Windows.Folders;
 namespace ByteBough.App.Services;
 
 /// <summary>
-/// Starts scans and keeps their results. One scan runs at a time: starting another cancels the first.
-/// The scan carries on if the user leaves the Scanning screen, and is still kept when it finishes.
-/// Scanning only reads the drive.
+/// Starts scans, keeps their results and reopens saved ones. One scan runs at a time: starting another
+/// cancels the first. The scan carries on if the user leaves the Scanning screen, and is still kept when
+/// it finishes. Scanning only reads the drive; the only files written are ByteBough's own results.
 /// </summary>
 public sealed class ScanService(
     IFileSystemScanner scanner,
     KnownFoldersProvider knownFolders,
     IInstalledAppsProvider installedApps,
     AppState appState,
-    RecentScansStore recentScans)
+    ScanResultsStore results,
+    SettingsService settings)
 {
     private CancellationTokenSource? _cancel;
 
@@ -50,6 +51,22 @@ public sealed class ScanService(
     /// <summary>Stops the running scan. What it found so far is kept.</summary>
     public void Cancel() => _cancel?.Cancel();
 
+    /// <summary>
+    /// Reads a recent scan's saved results and labels them with today's rules. Null when there's no saved
+    /// file or it can't be read. Call on the UI thread; the work happens in the background.
+    /// </summary>
+    public Task<ScanSession?> OpenSavedAsync(RecentScan scan) => Task.Run(() =>
+    {
+        if (results.Open(scan) is not { } saved)
+        {
+            return null;
+        }
+
+        TreeLabeler.Apply(saved.Root, BuildLabeler());
+        var request = new ScanRequest(saved.Header.RootPath, saved.Header.ExpectedBytes, MaxParallelism: 1);
+        return ScanSession.FromSaved(request, saved.Root, saved.Header.Outcome);
+    });
+
     private LabelEngine BuildLabeler() =>
         new(RuleSet.LoadBuiltIn(), knownFolders.Get(), installedApps.GetInstalledApps());
 
@@ -59,11 +76,13 @@ public sealed class ScanService(
         {
             var outcome = await session.Completion;
             appState.KeepResults(session);
-            if (outcome == ScanOutcome.Completed)
-            {
-                recentScans.Add(new RecentScan(session.Request.RootPath, DateTime.UtcNow,
-                    session.Root.SizeOnDisk, session.Root.FileCount));
-            }
+
+            // Saving a whole drive takes a moment, so it happens in the background. Settings are read here,
+            // on the UI thread, so a change made while saving applies to the next scan.
+            var header = new ScanResultHeader(ScanResultFile.CurrentVersion, session.Request.RootPath, DateTime.UtcNow,
+                session.Request.ExpectedBytes, outcome);
+            var current = settings.Current;
+            await Task.Run(() => results.Record(header, session.Root, current));
         }
         catch (Exception)
         {

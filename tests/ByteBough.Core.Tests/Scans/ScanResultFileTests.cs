@@ -1,0 +1,171 @@
+using ByteBough.Core.Labels;
+using ByteBough.Core.Scanning;
+using ByteBough.Core.Scans;
+using ByteBough.Core.Tests.Fakes;
+
+namespace ByteBough.Core.Tests.Scans;
+
+public class ScanResultFileTests
+{
+    private static readonly DateTime Scanned = new(2026, 12, 1, 10, 30, 0, DateTimeKind.Utc);
+
+    private static ScanResultHeader Header(string root, long? expected = null, ScanOutcome outcome = ScanOutcome.Completed) =>
+        new(ScanResultFile.CurrentVersion, root, Scanned, expected, outcome);
+
+    private static byte[] Bytes(ScanResultHeader header, ScanNode root)
+    {
+        using var stream = new MemoryStream();
+        ScanResultFile.Write(stream, header, root);
+        return stream.ToArray();
+    }
+
+    private static (ScanResultHeader Header, ScanNode Root) Read(byte[] bytes) => ScanResultFile.Read(new MemoryStream(bytes));
+
+    [Fact]
+    public async Task Round_trip_keeps_shape_names_sizes_counts_dates_and_flags()
+    {
+        var drive = new FakeDrive()
+            .File(@"Users\you\a.txt", 4096, logicalSize: 100, lastWriteUtc: new DateTime(2025, 3, 4, 5, 6, 7, DateTimeKind.Utc))
+            .File(@"Users\you\Videos\big.mp4", 1_000_000)
+            .HardLink(@"Users\you\Videos\same.mp4", @"Users\you\Videos\big.mp4")
+            .File(@"Windows\system.dll", 8192, attributes: FileAttributes.System | FileAttributes.ReadOnly)
+            .Folder("Empty")
+            .Denied(@"Users\other");
+        var original = await TestScan.RootOf(drive, expectedBytes: 5_000_000);
+        var header = Header(@"C:\", 5_000_000, ScanOutcome.Cancelled);
+
+        var (readHeader, copy) = Read(Bytes(header, original));
+
+        Assert.Equal(header, readHeader);
+        AssertSameTree(original, copy);
+        Assert.True(TestScan.Find(copy, @"Users\other").CouldNotRead);
+        Assert.Contains(copy.Children, c => c.Kind == NodeKind.UnreadableSpace);
+    }
+
+    [Fact]
+    public void Labels_are_not_saved()
+    {
+        var root = Chain(depth: 1);
+        root.Label = StubLabeler.Sys;
+
+        var (_, copy) = Read(Bytes(Header(@"C:\"), root));
+
+        Assert.Same(Label.Pending, copy.Label);
+    }
+
+    [Fact]
+    public async Task Odd_names_survive()
+    {
+        string[] names = ["naïve café ☕.txt", "ends with a dot.", "日本語のフォルダ", "sprout 🌱", " leading space", "tab\tinside"];
+        var drive = new FakeDrive();
+        foreach (var name in names)
+        {
+            drive.File($@"Odd\{name}", 10);
+        }
+
+        var original = await TestScan.RootOf(drive);
+
+        var (_, copy) = Read(Bytes(Header(@"C:\"), original));
+
+        Assert.Equal(names.Order(StringComparer.Ordinal), TestScan.Find(copy, "Odd").Children.Select(c => c.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Tree_10000_levels_deep_doesnt_overflow()
+    {
+        var root = Chain(depth: 10_000);
+
+        var (_, copy) = Read(Bytes(Header(@"C:\"), root));
+
+        var depth = 0;
+        for (var node = copy; node.Children.Count > 0; node = node.Children[0])
+        {
+            depth++;
+        }
+
+        Assert.Equal(10_000, depth);
+    }
+
+    [Fact]
+    public void Wrong_header_throws()
+    {
+        var bytes = "NOTOURS-not a scan file at all"u8.ToArray();
+
+        Assert.False(ScanResultFile.HasOurHeader(new MemoryStream(bytes)));
+        Assert.Throws<InvalidDataException>(() => Read(bytes));
+    }
+
+    [Fact]
+    public void Our_file_has_our_header()
+    {
+        Assert.True(ScanResultFile.HasOurHeader(new MemoryStream(Bytes(Header(@"C:\"), Chain(depth: 2)))));
+    }
+
+    [Fact]
+    public void Newer_version_throws()
+    {
+        var bytes = Bytes(Header(@"C:\"), Chain(depth: 2));
+        BitConverter.TryWriteBytes(bytes.AsSpan(6, 4), ScanResultFile.CurrentVersion + 1);
+
+        Assert.Throws<InvalidDataException>(() => Read(bytes));
+    }
+
+    [Fact]
+    public async Task Truncated_file_throws()
+    {
+        var drive = new FakeDrive();
+        for (var i = 0; i < 300; i++)
+        {
+            drive.File($@"Folder{i % 7}\file{i}.bin", 1000 + i);
+        }
+
+        var bytes = Bytes(Header(@"C:\"), await TestScan.RootOf(drive));
+
+        foreach (var length in new[] { 3, 8, bytes.Length / 2, bytes.Length * 3 / 4 })
+        {
+            Assert.Throws<InvalidDataException>(() => Read(bytes[..length]));
+        }
+    }
+
+    /// <summary>C:\ → d0 → d1 → … , <paramref name="depth"/> folders deep, built directly (no walker).</summary>
+    private static ScanNode Chain(int depth)
+    {
+        var root = new ScanNode(@"C:\", null, NodeKind.Folder, FileAttributes.Directory, DateTime.MinValue);
+        var node = root;
+        for (var i = 0; i < depth; i++)
+        {
+            var child = new ScanNode($"d{i}", node, NodeKind.Folder, FileAttributes.Directory, DateTime.MinValue);
+            node.PublishChildren([child]);
+            node = child;
+        }
+
+        return root;
+    }
+
+    /// <summary>Compares two trees node by node, without recursion.</summary>
+    internal static void AssertSameTree(ScanNode expected, ScanNode actual)
+    {
+        Assert.Null(actual.Parent);
+        var pending = new Stack<(ScanNode Expected, ScanNode Actual)>();
+        pending.Push((expected, actual));
+        while (pending.TryPop(out var pair))
+        {
+            var (e, a) = pair;
+            Assert.Equal(e.Name, a.Name);
+            Assert.Equal(e.Kind, a.Kind);
+            Assert.Equal(e.Attributes, a.Attributes);
+            Assert.Equal(e.LastWriteUtc, a.LastWriteUtc);
+            Assert.Equal(e.SizeOnDisk, a.SizeOnDisk);
+            Assert.Equal(e.LogicalSize, a.LogicalSize);
+            Assert.Equal(e.FileCount, a.FileCount);
+            Assert.Equal(e.FolderCount, a.FolderCount);
+            Assert.Equal(e.CouldNotRead, a.CouldNotRead);
+            Assert.Equal(e.Children.Count, a.Children.Count);
+            for (var i = 0; i < e.Children.Count; i++)
+            {
+                Assert.Same(a, a.Children[i].Parent);
+                pending.Push((e.Children[i], a.Children[i]));
+            }
+        }
+    }
+}

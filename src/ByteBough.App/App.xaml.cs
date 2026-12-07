@@ -3,6 +3,7 @@ using ByteBough.App.ViewModels;
 using ByteBough.Core.Apps;
 using ByteBough.Core.Drives;
 using ByteBough.Core.Scanning;
+using ByteBough.Core.Scans;
 using ByteBough.Windows.Apps;
 using ByteBough.Windows.Drives;
 using ByteBough.Windows.Folders;
@@ -45,7 +46,9 @@ public partial class App : Application
         services.AddSingleton<WindowContext>();
         services.AddSingleton<NavigationService>();
         services.AddSingleton<AppState>();
-        services.AddSingleton<RecentScansStore>();
+        services.AddSingleton<SettingsService>();
+        services.AddSingleton(_ => new ScanResultsStore(SettingsService.AppDataFolder));
+        services.AddSingleton<FolderLocationInfo>();
         services.AddSingleton<IFolderPicker, FolderPickerService>();
         services.AddSingleton<IDriveProvider, DriveProvider>();
         services.AddSingleton<IInstalledAppsProvider, RegistryInstalledAppsProvider>();
@@ -57,6 +60,7 @@ public partial class App : Application
         services.AddTransient<HomeViewModel>();
         services.AddTransient<ScanningViewModel>();
         services.AddTransient<ExplorerViewModel>();
+        services.AddTransient<SettingsViewModel>();
 
         return services.BuildServiceProvider();
     }

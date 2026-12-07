@@ -29,6 +29,15 @@ public sealed class ScanSession
         _currentPath = request.RootPath;
     }
 
+    /// <summary>A finished scan read back from a saved results file, so Explorer can show it like a fresh one.</summary>
+    public static ScanSession FromSaved(ScanRequest request, ScanNode root, ScanOutcome outcome)
+    {
+        var session = new ScanSession(request, root) { Completion = Task.FromResult(outcome) };
+        session.StopClock();
+        session.AddFound(root.FileCount, root.FolderCount, root.SizeOnDisk, labeledBytes: 0);
+        return session;
+    }
+
     public ScanRequest Request { get; }
 
     public ScanNode Root { get; }

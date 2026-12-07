@@ -58,7 +58,7 @@ public sealed class NavigationService
                 _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("History", "Arrives in Phase 3."));
                 break;
             case PageKeys.Settings:
-                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Settings", "Arrives later in Phase 1."));
+                _frame.Navigate(typeof(SettingsPage));
                 break;
             default:
                 _frame.Navigate(typeof(HomePage));

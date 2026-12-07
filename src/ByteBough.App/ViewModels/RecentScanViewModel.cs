@@ -13,9 +13,10 @@ public sealed partial class RecentScanViewModel(RecentScan scan, bool hasResults
 
     public string When => RelativeDate.Describe(scan.ScannedUtc.ToLocalTime(), DateTime.Now);
 
-    public string SizeAndFiles => $"{ByteSize.Format(scan.SizeOnDisk)} · {CountFormat.Compact(scan.Files)} files";
+    public string SizeAndFiles =>
+        $"{ByteSize.Format(scan.SizeOnDisk)} · {CountFormat.Compact(scan.Files)} {(scan.Files == 1 ? "file" : "files")}";
 
-    /// <summary>"Open results" when this session still holds the results; otherwise the folder is scanned again.</summary>
+    /// <summary>"Open results" when the results are in memory or saved; otherwise the folder is scanned again.</summary>
     public string ActionText => hasResults ? "Open results" : "Scan again";
 
     [RelayCommand]
