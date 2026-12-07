@@ -17,7 +17,7 @@ public sealed class LabelEngine : ILabeler
     private static readonly Label DriveLabel = new(LabelKind.Drive, "Drive", "Everything on this drive.", Selectable: true);
 
     private static readonly Label SystemRootFileLabel = new(LabelKind.System, "System",
-        "A file Windows marks as part of the system, in the drive's top folder. Windows needs it to start.", Selectable: false);
+        "An item Windows marks as part of the system, in the drive's top folder. Windows needs it.", Selectable: false);
 
     private static readonly Label YourFilesLabel = new(LabelKind.YourFiles, "Your files",
         "Your own files. Only you know whether you still need them.", Selectable: true);
@@ -95,8 +95,9 @@ public sealed class LabelEngine : ILabeler
             return parent.Label;
         }
 
-        // 2. A file with the System attribute in a drive's top folder. (desktop.ini elsewhere isn't System.)
-        if (node.Kind == NodeKind.File && node.Attributes.HasFlag(FileAttributes.System)
+        // 2. A file or folder with the System attribute in a drive's top folder, such as BOOTNXT or the
+        //    "Documents and Settings" junction. (desktop.ini deeper down isn't System.)
+        if (node.Kind != NodeKind.UnreadableSpace && node.Attributes.HasFlag(FileAttributes.System)
             && parent is { Parent: null } && WinPath.IsDriveRoot(parent.Name))
         {
             return SystemRootFileLabel;

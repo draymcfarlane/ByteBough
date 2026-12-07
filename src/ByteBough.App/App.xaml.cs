@@ -56,6 +56,7 @@ public partial class App : Application
         // Transient: a fresh view model each time a screen opens.
         services.AddTransient<HomeViewModel>();
         services.AddTransient<ScanningViewModel>();
+        services.AddTransient<ExplorerViewModel>();
 
         return services.BuildServiceProvider();
     }

@@ -2,23 +2,211 @@
     x:Class="ByteBough.App.Views.ExplorerPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI">
+    xmlns:controls="using:ByteBough.App.Controls"
+    xmlns:vm="using:ByteBough.App.ViewModels">
 
-    <!-- Task 1 stack check: a LiveCharts2 donut with the design's sample data. Task 9 replaces this page. -->
-    <StackPanel Padding="36,28" Spacing="20">
-        <TextBlock Style="{StaticResource PageTitleTextStyle}" Text="Explorer" />
-        <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Sample chart (design data). The real Explorer arrives later in Phase 1." />
+    <Page.Resources>
+        <Style x:Key="ColumnHeaderStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="CharacterSpacing" Value="40" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Page.Resources>
 
-        <StackPanel Orientation="Horizontal" Spacing="28">
-            <Grid Width="200" Height="200">
-                <!-- LiveCharts2 paints an opaque black background unless one is set. -->
-                <lvc:PieChart x:Name="Donut" Background="Transparent" LegendPosition="Hidden" InitialRotation="-90" />
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                    <TextBlock HorizontalAlignment="Center" FontSize="22" FontWeight="SemiBold" Text="126 GB" />
-                    <TextBlock HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Users\you" />
-                </StackPanel>
-            </Grid>
-            <ItemsControl x:Name="Legend" VerticalAlignment="Center" />
+    <Grid>
+        <!-- Nothing scanned in this session yet. -->
+        <StackPanel
+            Padding="36,32"
+            Spacing="12"
+            Visibility="{x:Bind ViewModel.HasNoSession, Mode=OneWay}">
+            <TextBlock Style="{StaticResource PageTitleTextStyle}" Text="Explorer" />
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="Nothing scanned yet. Pick a drive or a folder on Home to see what's using space."
+                TextWrapping="Wrap" />
+            <Button
+                Padding="16,10"
+                Command="{x:Bind ViewModel.GoHomeCommand}"
+                Content="Go to Home"
+                Style="{StaticResource AccentButtonStyle}" />
         </StackPanel>
-    </StackPanel>
+
+        <Grid Visibility="{x:Bind ViewModel.HasSession, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Top bar: the scanned folder (the breadcrumb arrives with the details panel). -->
+            <Border
+                Padding="20,18"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1">
+                <TextBlock
+                    FontWeight="SemiBold"
+                    Text="{x:Bind ViewModel.RootPath, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+            </Border>
+
+            <InfoBar
+                Grid.Row="1"
+                Margin="16,12,16,0"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasNote, Mode=OneWay}"
+                Message="{x:Bind ViewModel.NoteText, Mode=OneWay}"
+                Severity="{x:Bind ViewModel.NoteSeverity, Mode=OneWay}" />
+
+            <!-- Column headings, lined up with the row template below. -->
+            <Grid
+                Grid.Row="2"
+                Height="36"
+                Padding="28,0,28,0"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="130" />
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="60" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource ColumnHeaderStyle}" Text="NAME" />
+                <TextBlock
+                    Grid.Column="1"
+                    Style="{StaticResource ColumnHeaderStyle}"
+                    Text="LABEL" />
+                <TextBlock
+                    Grid.Column="2"
+                    HorizontalAlignment="Right"
+                    Style="{StaticResource ColumnHeaderStyle}"
+                    Text="SIZE" />
+                <TextBlock
+                    Grid.Column="3"
+                    Style="{StaticResource ColumnHeaderStyle}"
+                    Text="SHARE" />
+            </Grid>
+
+            <!-- A virtualized list: only the rows on screen exist as controls, so a million-file scan stays fast. -->
+            <ListView
+                Grid.Row="3"
+                ItemsSource="{x:Bind ViewModel.Rows}"
+                SelectionMode="Single">
+                <ListView.ItemContainerStyle>
+                    <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="16,0" />
+                        <Setter Property="MinHeight" Value="34" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TreeRowViewModel">
+                        <Grid Height="34" ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="60" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Margin="{x:Bind Indent}" ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="20" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button
+                                    Width="20"
+                                    Height="20"
+                                    Padding="0"
+                                    AutomationProperties.Name="{x:Bind Name}"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Command="{x:Bind ToggleCommand}"
+                                    Visibility="{x:Bind HasChildren, Mode=OneWay}">
+                                    <FontIcon FontSize="9" Glyph="{x:Bind ExpanderGlyph, Mode=OneWay}" />
+                                </Button>
+                                <!-- A disabled checkbox can't show its own tooltip, so the box around it does. -->
+                                <Grid
+                                    Grid.Column="1"
+                                    Background="Transparent"
+                                    ToolTipService.ToolTip="{x:Bind CheckToolTip, Mode=OneWay}"
+                                    Visibility="{x:Bind ShowCheckBox}">
+                                    <CheckBox
+                                        MinWidth="0"
+                                        Padding="0"
+                                        AutomationProperties.Name="{x:Bind Name}"
+                                        IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind CanCheck, Mode=OneWay}" />
+                                </Grid>
+                                <TextBlock
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Opacity="{x:Bind TextOpacity}"
+                                    Text="{x:Bind Name}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind Name}" />
+                            </Grid>
+
+                            <controls:LabelChip
+                                Grid.Column="1"
+                                Kind="{x:Bind ChipKind}"
+                                Text="{x:Bind ChipText}" />
+
+                            <TextBlock
+                                Grid.Column="2"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Opacity="{x:Bind TextOpacity}"
+                                Text="{x:Bind SizeText, Mode=OneWay}" />
+
+                            <Grid
+                                Grid.Column="3"
+                                Height="4"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource BarTrackBrush}"
+                                CornerRadius="2">
+                                <Border
+                                    Width="{x:Bind ShareWidth, Mode=OneWay}"
+                                    HorizontalAlignment="Left"
+                                    Background="{StaticResource BrandGreenBrush}" />
+                            </Grid>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <!-- Selection bar. Clean-up arrives in Phase 2, so its button stays disabled. -->
+            <Grid
+                Grid.Row="4"
+                Padding="20,14"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0"
+                ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <Run FontWeight="SemiBold" Text="{x:Bind ViewModel.SelectionCountText, Mode=OneWay}" /><Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ViewModel.SelectionDetailText, Mode=OneWay}" />
+                </TextBlock>
+                <Button
+                    Grid.Column="1"
+                    Padding="16,10"
+                    Command="{x:Bind ViewModel.ClearSelectionCommand}"
+                    Content="Clear selection" />
+                <Button
+                    Grid.Column="2"
+                    Padding="16,10"
+                    Content="Clean up…"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </Grid>
+        </Grid>
+    </Grid>
 </Page>

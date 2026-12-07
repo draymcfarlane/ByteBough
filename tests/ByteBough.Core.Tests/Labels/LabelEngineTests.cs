@@ -74,6 +74,17 @@ public class LabelEngineTests
     }
 
     [Fact]
+    public void System_attribute_folder_in_drive_root_is_System()
+    {
+        // The "Documents and Settings" junction Windows keeps for old programs.
+        var label = LabelOf(@"C:\Documents and Settings", isFile: false,
+            FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint);
+
+        Assert.Equal(LabelKind.System, label.Kind);
+        Assert.False(label.Selectable);
+    }
+
+    [Fact]
     public void desktop_ini_in_Documents_is_Your_files()
     {
         var label = LabelOf(@"C:\Users\you\Documents\desktop.ini", isFile: true, FileAttributes.Hidden | FileAttributes.System);

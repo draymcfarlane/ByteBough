@@ -1,0 +1,135 @@
+using ByteBough.Core.Explorer;
+using ByteBough.Core.Formatting;
+using ByteBough.Core.Scanning;
+using ByteBough.Core.Tests.Fakes;
+using static ByteBough.Core.Tests.Fakes.TestScan;
+
+namespace ByteBough.Core.Tests.Explorer;
+
+public class SelectionTests
+{
+    private const long MB = 1024 * 1024;
+    private const long GB = 1024 * MB;
+
+    private static Task<ScanNode> SampleAsync(long? expectedBytes = null) => RootOf(new FakeDrive()
+            .File(@"Windows\system.dll", 10 * MB)
+            .File(@"Users\you\AppData\Local\npm-cache\x.bin", (long)(6.1 * GB))
+            .File(@"Users\you\AppData\Local\Temp\y.tmp", (long)(3.2 * GB))
+            .File(@"Users\you\Documents\report_v1.docx", 38 * MB)
+            .Denied(@"Users\you\Locked"),
+        new StubLabeler(@"C:\Windows"),
+        expectedBytes);
+
+    [Fact]
+    public async Task System_item_cannot_be_selected()
+    {
+        var root = await SampleAsync();
+        var selection = new Selection();
+
+        Assert.False(Selection.CanSelect(Find(root, "Windows")));
+        Assert.False(selection.TryAdd(Find(root, "Windows")));
+        Assert.Equal(0, selection.Count);
+    }
+
+    [Fact]
+    public async Task Folder_containing_System_cannot_be_selected()
+    {
+        var root = await SampleAsync();
+
+        Assert.False(Selection.CanSelect(root)); // C:\ holds Windows
+        Assert.False(new Selection().TryAdd(root));
+    }
+
+    [Fact]
+    public async Task CouldNotRead_folder_cannot_be_selected()
+    {
+        var root = await SampleAsync();
+
+        Assert.False(Selection.CanSelect(Find(root, @"Users\you\Locked")));
+    }
+
+    [Fact]
+    public async Task Space_it_could_not_read_cannot_be_selected()
+    {
+        var root = await SampleAsync(expectedBytes: 20 * GB);
+
+        var unreadable = root.Children.Single(c => c.Kind == NodeKind.UnreadableSpace);
+
+        Assert.False(Selection.CanSelect(unreadable));
+    }
+
+    [Fact]
+    public async Task Selected_folder_covers_children()
+    {
+        var root = await SampleAsync();
+        var selection = new Selection();
+
+        Assert.True(selection.TryAdd(Find(root, @"Users\you\AppData")));
+
+        Assert.True(selection.IsSelected(Find(root, @"Users\you\AppData\Local\npm-cache")));
+        Assert.True(selection.IsSelected(Find(root, @"Users\you\AppData\Local\npm-cache\x.bin")));
+        Assert.False(selection.IsSelected(Find(root, @"Users\you\Documents")));
+        Assert.False(selection.IsSelected(Find(root, @"Users\you"))); // a parent isn't selected by its child
+    }
+
+    [Fact]
+    public async Task Child_of_selected_folder_is_not_counted_twice()
+    {
+        var root = await SampleAsync();
+        var selection = new Selection();
+        var appData = Find(root, @"Users\you\AppData");
+
+        selection.TryAdd(appData);
+        Assert.True(selection.TryAdd(Find(root, @"Users\you\AppData\Local\npm-cache"))); // already covered
+
+        Assert.Equal(1, selection.Count);
+        Assert.Equal(appData.SizeOnDisk, selection.TotalSize);
+    }
+
+    [Fact]
+    public async Task Selecting_parent_absorbs_selected_children()
+    {
+        var root = await SampleAsync();
+        var selection = new Selection();
+        var local = Find(root, @"Users\you\AppData\Local");
+
+        selection.TryAdd(Find(root, @"Users\you\AppData\Local\npm-cache"));
+        selection.TryAdd(Find(root, @"Users\you\AppData\Local\Temp"));
+        selection.TryAdd(local);
+
+        Assert.Equal(1, selection.Count);
+        Assert.Equal(local.SizeOnDisk, selection.TotalSize);
+    }
+
+    [Fact]
+    public async Task Design_example_totals()
+    {
+        var root = await SampleAsync();
+        var selection = new Selection();
+
+        selection.TryAdd(Find(root, @"Users\you\AppData\Local\npm-cache"));
+        selection.TryAdd(Find(root, @"Users\you\AppData\Local\Temp"));
+        selection.TryAdd(Find(root, @"Users\you\Documents\report_v1.docx"));
+
+        Assert.Equal(3, selection.Count);
+        Assert.Equal("9.3 GB", ByteSize.Format(selection.TotalSize));
+    }
+
+    [Fact]
+    public async Task Remove_and_clear()
+    {
+        var root = await SampleAsync();
+        var selection = new Selection();
+        var npm = Find(root, @"Users\you\AppData\Local\npm-cache");
+        selection.TryAdd(npm);
+        selection.TryAdd(Find(root, @"Users\you\Documents"));
+
+        selection.Remove(npm);
+        Assert.Equal(1, selection.Count);
+        Assert.False(selection.IsSelected(npm));
+
+        selection.Clear();
+        Assert.Equal(0, selection.Count);
+        Assert.Equal(0, selection.TotalSize);
+    }
+}
