@@ -1,0 +1,304 @@
+using ByteBough.Core.Labels;
+using ByteBough.Core.Scanning;
+
+namespace ByteBough.Core.Tests.Labels;
+
+public class LabelEngineTests
+{
+    private static readonly KnownFolders Folders = new(
+        SystemDrive: @"C:\",
+        Windows: @"C:\Windows",
+        ProgramFiles: @"C:\Program Files",
+        ProgramFilesX86: @"C:\Program Files (x86)",
+        ProgramData: @"C:\ProgramData",
+        UserProfile: @"C:\Users\you",
+        RoamingAppData: @"C:\Users\you\AppData\Roaming",
+        LocalAppData: @"C:\Users\you\AppData\Local",
+        LocalLowAppData: @"C:\Users\you\AppData\LocalLow",
+        Downloads: @"C:\Users\you\Downloads");
+
+    private static readonly InstalledApp XyzEditor = new("Xyz Editor 2.3 (64-bit)", "Xyz Corp", @"C:\Program Files\Xyz Editor");
+    private static readonly InstalledApp Steam = new("Steam", "Valve Corporation", @"C:\Program Files (x86)\Steam");
+    private static readonly InstalledApp BroadApp = new("Broad App", "Broad Inc.", @"C:\");
+    private static readonly InstalledApp Chrome = new("Google Chrome", "Google LLC", @"C:\Program Files\Google\Chrome\Application");
+    private static readonly InstalledApp GoogleDrive = new("Google Drive", "Google LLC", @"C:\Program Files\Google\Drive File Stream");
+
+    private readonly LabelEngine _engine = new(RuleSet.LoadBuiltIn(), Folders, [XyzEditor, Steam, BroadApp, Chrome, GoogleDrive]);
+
+    [Theory]
+    [InlineData(@"C:\Windows")]
+    [InlineData(@"C:\Windows\System32\drivers\etc")]
+    public void Windows_and_everything_inside_is_System_and_unselectable(string path)
+    {
+        var label = LabelOf(path);
+
+        Assert.Equal(LabelKind.System, label.Kind);
+        Assert.False(label.Selectable);
+        Assert.Equal("System", label.Chip);
+        Assert.NotEmpty(label.Reason);
+    }
+
+    [Fact]
+    public void System_rules_ignore_case()
+    {
+        Assert.Equal(LabelKind.System, LabelOf(@"c:\WINDOWS\system32").Kind);
+    }
+
+    [Theory]
+    [InlineData(@"C:\pagefile.sys")]
+    [InlineData(@"C:\hiberfil.sys")]
+    [InlineData(@"C:\swapfile.sys")]
+    [InlineData(@"D:\pagefile.sys")]
+    public void Pagefile_hiberfil_swapfile_are_System(string path)
+    {
+        // Hidden only, so it's the rule (not the System attribute) that decides.
+        Assert.Equal(LabelKind.System, LabelOf(path, isFile: true, FileAttributes.Hidden).Kind);
+    }
+
+    [Theory]
+    [InlineData(@"E:\$Recycle.Bin")]
+    [InlineData(@"C:\$Recycle.Bin\S-1-5-21-1\$RABC123.txt")]
+    [InlineData(@"D:\System Volume Information")]
+    public void Recycle_Bin_is_System_on_any_drive(string path)
+    {
+        Assert.Equal(LabelKind.System, LabelOf(path).Kind);
+    }
+
+    [Fact]
+    public void System_attribute_file_in_drive_root_is_System()
+    {
+        var label = LabelOf(@"C:\BOOTNXT", isFile: true, FileAttributes.Hidden | FileAttributes.System);
+
+        Assert.Equal(LabelKind.System, label.Kind);
+        Assert.False(label.Selectable);
+    }
+
+    [Fact]
+    public void desktop_ini_in_Documents_is_Your_files()
+    {
+        var label = LabelOf(@"C:\Users\you\Documents\desktop.ini", isFile: true, FileAttributes.Hidden | FileAttributes.System);
+
+        Assert.Equal(LabelKind.YourFiles, label.Kind);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you\AppData\Local\npm-cache")]
+    [InlineData(@"C:\Users\you\AppData\Local\npm-cache\_cacache\index-v5")]
+    public void Npm_cache_is_Cache_safe(string path)
+    {
+        var label = LabelOf(path);
+
+        Assert.Equal(LabelKind.Cache, label.Kind);
+        Assert.Equal("Cache · safe", label.Chip);
+        Assert.True(label.Selectable);
+    }
+
+    [Fact]
+    public void Temp_is_Temp_safe()
+    {
+        var label = LabelOf(@"C:\Users\you\AppData\Local\Temp\setup.log", isFile: true);
+
+        Assert.Equal(LabelKind.Temp, label.Kind);
+        Assert.Equal("Temp · safe", label.Chip);
+        Assert.Equal("Files older than 7 days are safe to remove.", label.Reason);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you\AppData\Local\Google\Chrome\User Data\Default\Cache\Cache_Data")]
+    [InlineData(@"C:\Users\you\AppData\Local\Google\Chrome\User Data\Profile 2\Code Cache")]
+    [InlineData(@"C:\Users\you\AppData\Local\Google\Chrome\User Data\Default\GPUCache")]
+    [InlineData(@"C:\Users\you\AppData\Local\Microsoft\Edge\User Data\Default\Cache")]
+    [InlineData(@"C:\Users\you\AppData\Local\Mozilla\Firefox\Profiles\ab12.default-release\cache2\entries")]
+    public void Chrome_cache_in_any_profile_is_Cache(string path)
+    {
+        Assert.Equal(LabelKind.Cache, LabelOf(path).Kind);
+    }
+
+    [Fact]
+    public void Steam_shader_cache_inside_Steam_is_Cache_not_AppOwned()
+    {
+        Assert.Equal(LabelKind.Cache, LabelOf(@"C:\Program Files (x86)\Steam\steamapps\shadercache").Kind);
+        Assert.Equal(LabelKind.Cache, LabelOf(@"C:\Program Files (x86)\Steam\steamapps\shadercache\730\x.bin", isFile: true).Kind);
+        Assert.Equal("Steam", LabelOf(@"C:\Program Files (x86)\Steam\steamapps\common").Chip);
+    }
+
+    [Fact]
+    public void Folder_under_install_folder_is_AppOwned_with_app_name()
+    {
+        var label = LabelOf(@"C:\Program Files\Xyz Editor\plugins");
+
+        Assert.Equal(LabelKind.AppOwned, label.Kind);
+        Assert.Equal("Xyz Editor", label.Chip);
+        Assert.Equal("Xyz Editor 2.3 (64-bit)", label.AppName);
+        Assert.True(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files")]
+    [InlineData(@"C:\Program Files (x86)")]
+    public void Program_Files_is_Installed_apps(string path)
+    {
+        var label = LabelOf(path);
+
+        Assert.Equal(LabelKind.InstalledApps, label.Kind);
+        Assert.Equal("Installed apps", label.Chip);
+    }
+
+    [Fact]
+    public void Unclaimed_Program_Files_folder_is_App_files()
+    {
+        var label = LabelOf(@"C:\Program Files\OldTool");
+
+        Assert.Equal(LabelKind.AppOwned, label.Kind);
+        Assert.Equal("App files", label.Chip);
+        Assert.Contains("left over", label.Reason);
+        Assert.Null(label.AppName);
+    }
+
+    [Fact]
+    public void Program_Files_folder_holding_installed_apps_is_not_called_left_over()
+    {
+        var label = LabelOf(@"C:\Program Files\Google");
+
+        Assert.Equal(LabelKind.InstalledApps, label.Kind);
+        Assert.DoesNotContain("left over", label.Reason);
+        Assert.Equal("Google Chrome", LabelOf(@"C:\Program Files\Google\Chrome\Application\chrome.exe", isFile: true).Chip);
+    }
+
+    [Fact]
+    public void Roaming_XyzEditor_matches_Xyz_Editor()
+    {
+        var label = LabelOf(@"C:\Users\you\AppData\Roaming\XyzEditor");
+
+        Assert.Equal(LabelKind.AppOwned, label.Kind);
+        Assert.Equal("Xyz Editor", label.Chip);
+    }
+
+    [Fact]
+    public void AppData_folder_named_for_a_publisher_is_matched_one_level_deeper()
+    {
+        Assert.Equal(LabelKind.AppData, LabelOf(@"C:\Users\you\AppData\Local\Google").Kind);
+        Assert.Equal("Google Chrome", LabelOf(@"C:\Users\you\AppData\Local\Google\Chrome\User Data").Chip);
+    }
+
+    [Fact]
+    public void Unmatched_AppData_folder_is_App_data()
+    {
+        var label = LabelOf(@"C:\Users\you\AppData\Roaming\Mystery");
+
+        Assert.Equal(LabelKind.AppData, label.Kind);
+        Assert.Equal("App data", label.Chip);
+        Assert.True(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you\AppData")]
+    [InlineData(@"C:\Users\you\AppData\Roaming")]
+    [InlineData(@"C:\Users\you\AppData\Local")]
+    [InlineData(@"C:\Users\you\AppData\LocalLow")]
+    [InlineData(@"C:\ProgramData")]
+    public void AppData_and_its_folders_are_App_data(string path)
+    {
+        Assert.Equal("App data", LabelOf(path).Chip);
+    }
+
+    [Fact]
+    public void Too_broad_install_folder_is_ignored()
+    {
+        Assert.Equal(LabelKind.Unknown, LabelOf(@"C:\Intel").Kind); // "Broad App" says it lives in C:\
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you\Documents\report.docx", true)]
+    [InlineData(@"C:\Users\you\Downloads", false)]
+    public void Profile_files_are_Your_files(string path, bool isFile)
+    {
+        var label = LabelOf(path, isFile);
+
+        Assert.Equal(LabelKind.YourFiles, label.Kind);
+        Assert.Equal("Your files", label.Chip);
+    }
+
+    [Fact]
+    public void Other_drive_files_are_Your_files()
+    {
+        Assert.Equal(LabelKind.YourFiles, LabelOf(@"E:\Recording\a.mov", isFile: true).Kind);
+    }
+
+    [Theory]
+    [InlineData(@"C:\")]
+    [InlineData(@"E:\")]
+    public void Drive_root_is_Drive(string path)
+    {
+        var label = LabelOf(path);
+
+        Assert.Equal(LabelKind.Drive, label.Kind);
+        Assert.Equal("Drive", label.Chip);
+    }
+
+    [Fact]
+    public void Unrecognized_folder_on_C_outside_profile_is_Unknown()
+    {
+        Assert.Equal(LabelKind.Unknown, LabelOf(@"C:\Intel\Logs").Kind);
+    }
+
+    [Fact]
+    public void Most_specific_rule_wins()
+    {
+        // {ProgramFiles}\Windows* and {ProgramFiles}\WindowsApps both match; the literal name is more specific.
+        var windowsApps = RuleSet.LoadBuiltIn().Rules.Single(r => r.Pattern == @"{ProgramFiles}\WindowsApps");
+
+        Assert.Equal(windowsApps.Reason, LabelOf(@"C:\Program Files\WindowsApps").Reason);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Windows\System32")]
+    [InlineData(@"C:\Users\you\AppData\Roaming\XyzEditor")]
+    [InlineData(@"C:\Users\you\AppData\Local\Temp\sub")]
+    [InlineData(@"C:\Program Files\Xyz Editor\plugins")]
+    [InlineData(@"C:\Users\you\Documents")]
+    [InlineData(@"C:\Intel")]
+    public void Scan_started_inside_a_folder_gets_the_same_label_as_a_whole_drive_scan(string path)
+    {
+        var root = new ScanNode(path, parent: null, NodeKind.Folder, FileAttributes.Directory, default);
+
+        Assert.Equal(LabelOf(path), _engine.LabelFor(root));
+    }
+
+    [Theory]
+    [InlineData(@"C:\", LabelKind.Drive)]
+    [InlineData(@"C:\Windows", LabelKind.System)]
+    [InlineData(@"C:\Program Files", LabelKind.InstalledApps)]
+    [InlineData(@"C:\Users\you\AppData", LabelKind.AppData)]
+    [InlineData(@"C:\Program Files\Xyz Editor", LabelKind.AppOwned)]
+    [InlineData(@"C:\Users\you\AppData\Local\npm-cache", LabelKind.Cache)]
+    [InlineData(@"C:\Users\you\AppData\Local\Temp", LabelKind.Temp)]
+    [InlineData(@"C:\Users\you\Documents", LabelKind.YourFiles)]
+    [InlineData(@"C:\Intel", LabelKind.Unknown)]
+    public void Only_System_is_unselectable(string path, LabelKind kind)
+    {
+        var label = LabelOf(path);
+
+        Assert.Equal(kind, label.Kind);
+        Assert.Equal(kind != LabelKind.System, label.Selectable);
+    }
+
+    /// <summary>Labels every folder from the drive root down, parent first, the way the walker does.</summary>
+    private Label LabelOf(string path, bool isFile = false, FileAttributes attributes = FileAttributes.None)
+    {
+        var names = path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        var node = new ScanNode(names[0] + @"\", parent: null, NodeKind.Folder, FileAttributes.Directory, default);
+        node.Label = _engine.LabelFor(node);
+
+        for (var i = 1; i < names.Length; i++)
+        {
+            var last = i == names.Length - 1;
+            var kind = last && isFile ? NodeKind.File : NodeKind.Folder;
+            var nodeAttributes = !last ? FileAttributes.Directory : isFile ? attributes : attributes | FileAttributes.Directory;
+            node = new ScanNode(names[i], node, kind, nodeAttributes, default);
+            node.Label = _engine.LabelFor(node);
+        }
+
+        return node.Label;
+    }
+}

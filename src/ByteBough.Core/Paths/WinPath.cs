@@ -33,4 +33,27 @@ public static class WinPath
         var lastSeparator = trimmed.LastIndexOf(Separator);
         return lastSeparator < 0 ? path : trimmed[(lastSeparator + 1)..];
     }
+
+    /// <summary>The folder that holds <paramref name="path"/>; null for a drive root. "C:\Users" → "C:\".</summary>
+    public static string? GetParent(string path)
+    {
+        if (IsDriveRoot(path))
+        {
+            return null;
+        }
+
+        var trimmed = path.TrimEnd(Separator);
+        var lastSeparator = trimmed.LastIndexOf(Separator);
+        if (lastSeparator < 0)
+        {
+            return null;
+        }
+
+        var parent = trimmed[..lastSeparator];
+        return IsDriveRoot(parent) ? parent + Separator : parent;
+    }
+
+    /// <summary>True for "C:\" (or "C:"): a drive letter and nothing else.</summary>
+    public static bool IsDriveRoot(string path) =>
+        path.Length is 2 or 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && (path.Length == 2 || path[2] == Separator);
 }

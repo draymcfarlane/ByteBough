@@ -34,4 +34,25 @@ public class WinPathTests
     {
         Assert.Equal(expected, WinPath.GetName(path));
     }
+
+    [Theory]
+    [InlineData(@"C:\Users\you", @"C:\Users")]
+    [InlineData(@"C:\Users\you\", @"C:\Users")]
+    [InlineData(@"C:\Users", @"C:\")]
+    [InlineData(@"C:\", null)]
+    public void GetParent(string path, string? expected)
+    {
+        Assert.Equal(expected, WinPath.GetParent(path));
+    }
+
+    [Theory]
+    [InlineData(@"C:\", true)]
+    [InlineData(@"e:\", true)]
+    [InlineData(@"C:", true)]
+    [InlineData(@"C:\Users", false)]
+    [InlineData(@"\\server\share", false)]
+    public void IsDriveRoot(string path, bool expected)
+    {
+        Assert.Equal(expected, WinPath.IsDriveRoot(path));
+    }
 }
