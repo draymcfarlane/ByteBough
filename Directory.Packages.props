@@ -1,0 +1,11 @@
+<Project>
+  <!-- Central package management: every NuGet version lives here, projects list packages without versions. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup Label="App">
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="LiveChartsCore.SkiaSharpView.WinUI" Version="2.2.0" />
+  </ItemGroup>
+</Project>
