@@ -3,6 +3,9 @@ name: bytebough
 
 services:
   tests:
+    # Rebuild before every run so the tests always use the current code. Without this, "run" reuses
+    # an image built earlier and silently tests old code. Docker's layer cache keeps it quick.
+    pull_policy: build
     build:
       context: ..                       # the repo root, so the Dockerfile can copy src/ and tests/
       dockerfile: docker/Dockerfile.tests
