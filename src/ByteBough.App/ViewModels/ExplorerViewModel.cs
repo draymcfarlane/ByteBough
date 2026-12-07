@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using ByteBough.App.Services;
+using ByteBough.Core.Drives;
 using ByteBough.Core.Explorer;
 using ByteBough.Core.Formatting;
+using ByteBough.Core.Paths;
 using ByteBough.Core.Scanning;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,11 +13,18 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace ByteBough.App.ViewModels;
 
+/// <summary>One step of the breadcrumb. The BreadcrumbBar shows <see cref="ToString"/>.</summary>
+public sealed record Crumb(string Name, ScanNode Node)
+{
+    public override string ToString() => Name;
+}
+
 /// <summary>
 /// Explorer: the scan as a tree with label chips, and the items ticked for a future clean-up.
 /// Nothing here changes any file; Clean up… stays disabled in Phase 1.
 /// </summary>
-public sealed partial class ExplorerViewModel(AppState appState, NavigationService navigation) : ObservableObject
+public sealed partial class ExplorerViewModel(AppState appState, NavigationService navigation, IDriveProvider driveProvider)
+    : ObservableObject
 {
     private static readonly TimeSpan LiveRefreshInterval = TimeSpan.FromSeconds(1);
 
@@ -24,6 +33,18 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
     private TreeRows? _tree;
     private DispatcherQueueTimer? _timer;
     private bool _isShowing;
+    private ScanNode? _focus;   // the folder the donut and breadcrumb show
+    private ScanNode? _chosen;  // the item the details card shows
+
+    /// <summary>Asks the page to select and scroll to a row (after a slice or breadcrumb click).</summary>
+    public event Action<TreeRowViewModel>? RevealRequested;
+
+    public PieViewModel Pie { get; } = new();
+
+    public DetailsViewModel Details { get; } = new();
+
+    /// <summary>The breadcrumb: the scan root down to the focused folder.</summary>
+    public ObservableCollection<Crumb> Crumbs { get; } = [];
 
     /// <summary>The visible rows. A ListView shows them and only draws the ones on screen.</summary>
     public ObservableCollection<TreeRowViewModel> Rows { get; } = [];
@@ -69,6 +90,7 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
 
         RootPath = _session.Root.FullPath;
         BuildRows(expanded: new HashSet<ScanNode>());
+        Choose(_session.Root);
 
         if (_session.Completion.IsCompleted)
         {
@@ -108,6 +130,114 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
         var change = _tree.Toggle(index);
         row.Update(_tree.Rows[index]);
         Apply(change);
+    }
+
+    /// <summary>The user picked a row in the tree: show it in the details card and the donut.</summary>
+    public void Select(TreeRowViewModel? row)
+    {
+        if (row?.Node is { } node)
+        {
+            Choose(node);
+        }
+    }
+
+    /// <summary>A donut slice was clicked: open that folder (or pick that file) in the tree.</summary>
+    public void OpenSlice(LiveChartsCore.ISeries? series)
+    {
+        if (Pie.SliceFor(series)?.Node is { } node)
+        {
+            Open(node);
+        }
+    }
+
+    /// <summary>A breadcrumb was clicked.</summary>
+    public void OpenCrumb(int index)
+    {
+        if (index >= 0 && index < Crumbs.Count)
+        {
+            Open(Crumbs[index].Node);
+        }
+    }
+
+    /// <summary>Reveals <paramref name="node"/> in the tree and picks it.</summary>
+    private void Open(ScanNode node)
+    {
+        if (_tree is null)
+        {
+            return;
+        }
+
+        Apply(_tree.Reveal(node));
+        for (int i = 0; i < Rows.Count; i++)
+        {
+            if (!ReferenceEquals(Rows[i].Row, _tree.Rows[i]))
+            {
+                Rows[i].Update(_tree.Rows[i]); // folders Reveal opened now show an open arrow
+            }
+        }
+
+        int index = _tree.IndexOf(node);
+        if (index >= 0)
+        {
+            RevealRequested?.Invoke(Rows[index]); // the page selects it, which calls Select
+        }
+        else
+        {
+            Choose(node); // hidden behind a "+ N smaller items" row
+        }
+    }
+
+    /// <summary>
+    /// Shows <paramref name="node"/> in the details card. The donut and breadcrumb show the node itself when it's
+    /// a folder with something in it, so clicking a slice drills in; otherwise the folder it's in.
+    /// </summary>
+    private void Choose(ScanNode node)
+    {
+        _chosen = node;
+        Details.Show(node);
+        var focus = node.IsFolder && node.Children.Count > 0 ? node : node.Parent ?? node;
+        if (!ReferenceEquals(focus, _focus))
+        {
+            _focus = focus;
+            Crumbs.Clear();
+            var chain = new List<ScanNode>();
+            for (var n = focus; n is not null; n = n.Parent)
+            {
+                chain.Add(n);
+            }
+
+            chain.Reverse();
+            foreach (var n in chain)
+            {
+                Crumbs.Add(new Crumb(n.Parent is null ? n.FullPath : n.Name, n));
+            }
+        }
+
+        Pie.Show(focus, _session!.Root);
+    }
+
+    [RelayCommand]
+    private async Task RescanAsync()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var path = _session.Root.FullPath;
+        IReadOnlyList<DriveSummary> drives;
+        try
+        {
+            drives = await Task.Run(driveProvider.GetDrives);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            drives = [];
+        }
+
+        var drive = drives.FirstOrDefault(d => WinPath.IsSameOrUnder(path, d.Root));
+        appState.PendingScan = new ScanTarget(path, drive);
+        navigation.Navigate(PageKeys.Scanning);
     }
 
     /// <summary>The user ticked or unticked a row's checkbox.</summary>
@@ -161,7 +291,18 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
         var expanded = new HashSet<ScanNode>(
             Rows.Where(r => r.Row.IsExpanded && r.Node is not null).Select(r => r.Node!), ReferenceEqualityComparer.Instance);
         BuildRows(expanded);
+        RefreshChosen();
         UpdateNote();
+    }
+
+    /// <summary>Re-reads the donut and details card, whose sizes grow while a scan runs.</summary>
+    private void RefreshChosen()
+    {
+        if (_chosen is not null && _focus is not null)
+        {
+            Details.Show(_chosen);
+            Pie.Show(_focus, _session!.Root);
+        }
     }
 
     private void BuildRows(HashSet<ScanNode> expanded)
@@ -207,6 +348,7 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
             row.Refresh();
         }
 
+        RefreshChosen();
         RefreshSelectionText();
     }
 

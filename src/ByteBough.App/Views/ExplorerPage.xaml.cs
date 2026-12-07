@@ -1,4 +1,6 @@
 using ByteBough.App.ViewModels;
+using LiveChartsCore.Kernel;
+using LiveChartsCore.Kernel.Sketches;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -11,6 +13,12 @@ public sealed partial class ExplorerPage : Page
     {
         ViewModel = App.Services.GetRequiredService<ExplorerViewModel>();
         InitializeComponent();
+        ViewModel.RevealRequested += row =>
+        {
+            Tree.SelectedItem = row;
+            Tree.ScrollIntoView(row);
+        };
+        Donut.DataPointerDown += Donut_DataPointerDown;
     }
 
     public ExplorerViewModel ViewModel { get; }
@@ -25,5 +33,18 @@ public sealed partial class ExplorerPage : Page
     {
         ViewModel.Hide();
         base.OnNavigatedFrom(e);
+    }
+
+    private void Tree_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        ViewModel.Select(Tree.SelectedItem as TreeRowViewModel);
+
+    private void Crumbs_ItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args) =>
+        ViewModel.OpenCrumb(args.Index);
+
+    // LiveCharts may raise this off the UI thread, so hop back before touching the view model.
+    private void Donut_DataPointerDown(IChartView chart, IEnumerable<ChartPoint> points)
+    {
+        var series = points.FirstOrDefault()?.Context.Series;
+        DispatcherQueue.TryEnqueue(() => ViewModel.OpenSlice(series));
     }
 }

@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ByteBough.App.Controls"
+    xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
     xmlns:vm="using:ByteBough.App.ViewModels">
 
     <Page.Resources>
@@ -41,20 +42,36 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="450" />
+            </Grid.ColumnDefinitions>
 
-            <!-- Top bar: the scanned folder (the breadcrumb arrives with the details panel). -->
-            <Border
-                Padding="20,18"
+            <!-- Top bar: where the donut is (click a step to go back up) and Rescan. -->
+            <Grid
+                Grid.ColumnSpan="2"
+                Padding="20,12"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                BorderThickness="0,0,0,1">
-                <TextBlock
-                    FontWeight="SemiBold"
-                    Text="{x:Bind ViewModel.RootPath, Mode=OneWay}"
-                    TextTrimming="CharacterEllipsis" />
-            </Border>
+                BorderThickness="0,0,0,1"
+                ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <BreadcrumbBar
+                    VerticalAlignment="Center"
+                    ItemClicked="Crumbs_ItemClicked"
+                    ItemsSource="{x:Bind ViewModel.Crumbs}" />
+                <Button
+                    Grid.Column="1"
+                    Padding="16,8"
+                    Command="{x:Bind ViewModel.RescanCommand}"
+                    Content="Rescan" />
+            </Grid>
 
             <InfoBar
                 Grid.Row="1"
+                Grid.ColumnSpan="2"
                 Margin="16,12,16,0"
                 IsClosable="False"
                 IsOpen="{x:Bind ViewModel.HasNote, Mode=OneWay}"
@@ -93,8 +110,10 @@
 
             <!-- A virtualized list: only the rows on screen exist as controls, so a million-file scan stays fast. -->
             <ListView
+                x:Name="Tree"
                 Grid.Row="3"
                 ItemsSource="{x:Bind ViewModel.Rows}"
+                SelectionChanged="Tree_SelectionChanged"
                 SelectionMode="Single">
                 <ListView.ItemContainerStyle>
                     <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
@@ -180,9 +199,150 @@
                 </ListView.ItemTemplate>
             </ListView>
 
+            <!-- Right side: the donut for the focused folder, then the details card for the chosen item. -->
+            <ScrollViewer
+                Grid.Row="2"
+                Grid.RowSpan="2"
+                Grid.Column="1"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="1,0,0,0">
+                <StackPanel Padding="20" Spacing="20">
+                    <Grid ColumnSpacing="20" Visibility="{x:Bind ViewModel.Pie.HasSlices, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="180" Height="180">
+                            <!-- LiveCharts2 paints an opaque black background unless one is set. -->
+                            <lvc:PieChart
+                                x:Name="Donut"
+                                Background="Transparent"
+                                InitialRotation="-90"
+                                LegendPosition="Hidden"
+                                Series="{x:Bind ViewModel.Pie.Series, Mode=OneWay}" />
+                            <StackPanel
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False">
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    FontSize="20"
+                                    FontWeight="SemiBold"
+                                    Text="{x:Bind ViewModel.Pie.CenterSize, Mode=OneWay}" />
+                                <TextBlock
+                                    MaxWidth="100"
+                                    HorizontalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind ViewModel.Pie.CenterPath, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <ItemsControl
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            ItemsSource="{x:Bind ViewModel.Pie.Legend}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LegendItem">
+                                    <Grid Margin="0,4" ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle
+                                            Width="10"
+                                            Height="10"
+                                            VerticalAlignment="Center"
+                                            Fill="{x:Bind Color}"
+                                            RadiusX="2"
+                                            RadiusY="2" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{x:Bind Name}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind SizeText}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    FontSize="16"
+                                    FontWeight="SemiBold"
+                                    Text="{x:Bind ViewModel.Details.Name, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    FontSize="18"
+                                    FontWeight="SemiBold"
+                                    Text="{x:Bind ViewModel.Details.SizeText, Mode=OneWay}" />
+                            </Grid>
+                            <controls:LabelChip Kind="{x:Bind ViewModel.Details.ChipKind, Mode=OneWay}" Text="{x:Bind ViewModel.Details.ChipText, Mode=OneWay}" />
+
+                            <Grid ColumnSpacing="12" RowSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Actual size" Visibility="{x:Bind ViewModel.Details.HasActualSize, Mode=OneWay}" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Details.ActualSizeText, Mode=OneWay}" Visibility="{x:Bind ViewModel.Details.HasActualSize, Mode=OneWay}" />
+                                <TextBlock Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Files" Visibility="{x:Bind ViewModel.Details.IsFolder, Mode=OneWay}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.Details.FilesText, Mode=OneWay}" Visibility="{x:Bind ViewModel.Details.IsFolder, Mode=OneWay}" />
+                                <TextBlock Grid.Row="2" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Folders" Visibility="{x:Bind ViewModel.Details.IsFolder, Mode=OneWay}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.Details.FoldersText, Mode=OneWay}" Visibility="{x:Bind ViewModel.Details.IsFolder, Mode=OneWay}" />
+                                <TextBlock Grid.Row="3" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Last changed" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind ViewModel.Details.LastChangedText, Mode=OneWay}" />
+                                <TextBlock Grid.Row="4" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Path" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Details.PathText, Mode=OneWay}" TextWrapping="Wrap" />
+                            </Grid>
+
+                            <InfoBar
+                                IsClosable="False"
+                                IsOpen="{x:Bind ViewModel.Details.CouldNotRead, Mode=OneWay}"
+                                Message="ByteBough couldn't read this folder, so its size may be too small."
+                                Severity="Warning" />
+
+                            <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" />
+                            <TextBlock TextWrapping="Wrap">
+                                <Run FontWeight="SemiBold" Text="Why this label: " /><Run Text="{x:Bind ViewModel.Details.Reason, Mode=OneWay}" />
+                            </TextBlock>
+                            <Button
+                                Padding="14,8"
+                                Command="{x:Bind ViewModel.Details.OpenInFileExplorerCommand}"
+                                Content="Open in File Explorer" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
             <!-- Selection bar. Clean-up arrives in Phase 2, so its button stays disabled. -->
             <Grid
                 Grid.Row="4"
+                Grid.ColumnSpan="2"
                 Padding="20,14"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,0"
