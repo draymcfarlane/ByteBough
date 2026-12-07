@@ -9,12 +9,13 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace ByteBough.App.ViewModels;
 
-/// <summary>Settings. Phase 1 has only the Scan results section: what to save and where.</summary>
+/// <summary>Settings: Scan results (what to save and where) and Updates.</summary>
 public sealed partial class SettingsViewModel(
     SettingsService settings,
     ScanResultsStore results,
     FolderLocationInfo locations,
-    IFolderPicker folderPicker) : ObservableObject
+    IFolderPicker folderPicker,
+    UpdateViewModel updates) : ObservableObject
 {
     public const string CloudWarning = "This folder syncs to the cloud, so your file and folder names would leave this PC.";
     public const string NetworkError = "ByteBough can't save results to a network folder. Pick a folder on this PC.";
@@ -27,6 +28,13 @@ public sealed partial class SettingsViewModel(
 
     [ObservableProperty]
     public partial string ResultsFolder { get; set; } = "";
+
+    /// <summary>Ask GitHub for a newer version when ByteBough starts and every 6 hours.</summary>
+    [ObservableProperty]
+    public partial bool CheckForUpdates { get; set; }
+
+    /// <summary>The version, "Check for updates" and its status line.</summary>
+    public UpdateViewModel Updates => updates;
 
     /// <summary>"Saved results use 140 MB".</summary>
     [ObservableProperty]
@@ -46,6 +54,7 @@ public sealed partial class SettingsViewModel(
         var current = settings.Current;
         _loading = true;
         SaveFullResults = current.SaveFullResults;
+        CheckForUpdates = current.CheckForUpdates;
         _loading = false;
 
         var folder = current.ResultsFolder ?? results.DefaultResultsFolder;
@@ -62,6 +71,14 @@ public sealed partial class SettingsViewModel(
         if (!_loading)
         {
             settings.Save(settings.Current with { SaveFullResults = value });
+        }
+    }
+
+    partial void OnCheckForUpdatesChanged(bool value)
+    {
+        if (!_loading)
+        {
+            settings.Save(settings.Current with { CheckForUpdates = value });
         }
     }
 

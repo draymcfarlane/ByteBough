@@ -80,12 +80,17 @@ jobs:
         with:
           name: ByteBough-Setup
 
+      # The app's updater checks the installer against this before running it.
+      # Format: "<sha256>  ByteBough-Setup.exe", as sha256sum writes it.
+      - name: Write the installer's SHA-256
+        run: sha256sum ByteBough-Setup.exe > ByteBough-Setup.exe.sha256
+
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: >
-          gh release create "$TAG" ByteBough-Setup.exe
+          gh release create "$TAG" ByteBough-Setup.exe ByteBough-Setup.exe.sha256
           --repo "$GITHUB_REPOSITORY"
           --draft
           --title "ByteBough ${TAG#v}"

@@ -95,10 +95,14 @@ The designs (dark, green accent #5BD68A) are the starting point. Native WinUI co
 Charts: **LiveCharts2** (WinUI) for the pie/donut; clicking a slice drills into that folder. Long trees use a **virtualized, flattened list** so a million-entry drive stays smooth.
 
 ### Settings (v1)
-Fast scan on/off · folders to never scan · default destination (Recycle Bin or a folder) · skip items too big for the Recycle Bin · theme · rule updates on/off. "Confirm twice" is shown as always on.
+Fast scan on/off · folders to never scan · default destination (Recycle Bin or a folder) · skip items too big for the Recycle Bin · theme · rule updates on/off · automatic update checks on/off. "Confirm twice" is shown as always on.
 
 ### Privacy
-No telemetry. The only network call is an optional rules download (one-way). Paths never leave the PC.
+No telemetry. The app makes two kinds of network call, and neither sends anything about your files:
+- **The update check** asks GitHub Releases for the newest version when the app starts and every 6 hours. It sends only the app's version. You can turn it off in Settings. The installer is downloaded only after you click **Update now**, and it's checked against the release's SHA-256 before it runs.
+- **An optional rules download** (one-way).
+
+Paths never leave the PC.
 
 ## 5. Docker and CI
 

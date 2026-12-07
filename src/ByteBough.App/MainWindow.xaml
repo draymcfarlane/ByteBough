@@ -42,6 +42,55 @@
                 <NavigationViewItem Content="Settings" Tag="Settings" />
             </NavigationView.MenuItems>
 
+            <!-- Shown only when a newer version is found. -->
+            <NavigationView.PaneFooter>
+                <Border
+                    Margin="8,0,8,12"
+                    Padding="12,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Visibility="{x:Bind Updates.IsUpdateAvailable, Mode=OneWay}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Spacing="2">
+                            <TextBlock FontWeight="SemiBold" Text="Update available" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind Updates.CardText, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- The pane is 200 px wide, so the two buttons share it: Update as wide as it needs, What's new the rest. -->
+                        <Grid ColumnSpacing="6" Visibility="{x:Bind Updates.ShowCardButtons, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button
+                                Padding="10,4"
+                                Command="{x:Bind Updates.UpdateFromCardCommand}"
+                                Content="Update"
+                                FontSize="13"
+                                Style="{StaticResource AccentButtonStyle}" />
+                            <Button
+                                Grid.Column="1"
+                                Padding="8,4"
+                                HorizontalAlignment="Stretch"
+                                Command="{x:Bind Updates.ShowWhatsNewCommand}"
+                                Content="What's new"
+                                FontSize="13" />
+                        </Grid>
+
+                        <StackPanel Spacing="4" Visibility="{x:Bind Updates.IsDownloading, Mode=OneWay}">
+                            <TextBlock FontSize="12" Text="{x:Bind Updates.PercentText, Mode=OneWay}" />
+                            <ProgressBar Maximum="100" Value="{x:Bind Updates.DownloadPercent, Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </NavigationView.PaneFooter>
+
             <Frame x:Name="ContentFrame" />
         </NavigationView>
     </Grid>

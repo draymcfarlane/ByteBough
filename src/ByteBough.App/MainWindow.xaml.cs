@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using ByteBough.App.Services;
+using ByteBough.App.ViewModels;
+using ByteBough.App.Views;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,8 +17,9 @@ public sealed partial class MainWindow : Window
 
     private readonly NavigationService _navigation;
 
-    public MainWindow(NavigationService navigation)
+    public MainWindow(NavigationService navigation, UpdateViewModel updates)
     {
+        Updates = updates;
         InitializeComponent();
         _navigation = navigation;
 
@@ -30,6 +33,34 @@ public sealed partial class MainWindow : Window
 
         _navigation.Attach(ContentFrame, Nav);
         _navigation.Navigate(PageKeys.Home);
+
+        Updates.DialogRequested += async (_, startDownload) => await ShowUpdateDialogAsync(startDownload);
+        Updates.Start(DispatcherQueue);
+    }
+
+    /// <summary>The sidebar's "Update available" card, the update dialog and Settings all share this.</summary>
+    public UpdateViewModel Updates { get; }
+
+    private async Task ShowUpdateDialogAsync(bool startDownload)
+    {
+        if (Updates.IsDialogOpen || Content?.XamlRoot is not { } xamlRoot)
+        {
+            return;
+        }
+
+        Updates.IsDialogOpen = true;
+        try
+        {
+            await new UpdateDialog(Updates, startDownload) { XamlRoot = xamlRoot }.ShowAsync();
+        }
+        catch (COMException)
+        {
+            // Another dialog is open (WinUI shows one at a time). The sidebar card still offers the update.
+        }
+        finally
+        {
+            Updates.IsDialogOpen = false;
+        }
     }
 
     // ItemInvoked fires on every click, even on the item that's already highlighted

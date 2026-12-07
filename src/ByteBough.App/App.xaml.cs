@@ -32,7 +32,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var window = new MainWindow(Services.GetRequiredService<NavigationService>());
+        var window = new MainWindow(Services.GetRequiredService<NavigationService>(), Services.GetRequiredService<UpdateViewModel>());
         Services.GetRequiredService<WindowContext>().Window = window;
         _window = window;
         _window.Activate();
@@ -55,6 +55,10 @@ public partial class App : Application
         services.AddSingleton<KnownFoldersProvider>();
         services.AddSingleton<IFileSystemScanner, StandardScanner>();
         services.AddSingleton<ScanService>();
+        services.AddSingleton<UpdateService>();
+
+        // One shared instance: the sidebar card, the update dialog and Settings show the same state.
+        services.AddSingleton<UpdateViewModel>();
 
         // Transient: a fresh view model each time a screen opens.
         services.AddTransient<HomeViewModel>();

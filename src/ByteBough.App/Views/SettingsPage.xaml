@@ -71,6 +71,45 @@
                         Text="{x:Bind ViewModel.SavedText, Mode=OneWay}" />
                 </StackPanel>
             </Border>
+
+            <Border
+                Padding="20,18"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="2">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="Updates" />
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind ViewModel.Updates.InstalledVersionText}" />
+                    </StackPanel>
+
+                    <CheckBox IsChecked="{x:Bind ViewModel.CheckForUpdates, Mode=TwoWay}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Check for updates automatically" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="ByteBough asks GitHub for the newest version when it starts and every 6 hours. Your file names and paths never leave this PC."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </CheckBox>
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Command="{x:Bind ViewModel.Updates.CheckNowCommand}" Content="Check for updates" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind ViewModel.Updates.StatusText, Mode=OneWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

@@ -60,6 +60,15 @@ Name: "{autodesktop}\ByteBough"; Filename: "{app}\ByteBough.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\ByteBough.exe"; Description: "{cm:LaunchProgram,ByteBough}"; Flags: nowait postinstall skipifsilent
+; ByteBough's own updater runs Setup silently with /RELAUNCH=1, then closes. This opens it again afterwards,
+; as the signed-in user (never as admin, even when the update was installed for everyone).
+Filename: "{app}\ByteBough.exe"; Flags: nowait runasoriginaluser; Check: RelaunchAfterUpdate
 
 ; Uninstalling removes only what's listed above. Settings, saved scans and the clean-up log in
 ; %LOCALAPPDATA%\ByteBough are never touched.
+
+[Code]
+function RelaunchAfterUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
