@@ -1,0 +1,95 @@
+using ByteBough.App.Views;
+using Microsoft.UI.Xaml.Controls;
+
+namespace ByteBough.App.Services;
+
+/// <summary>Names of the app's screens.</summary>
+public static class PageKeys
+{
+    public const string Home = "Home";
+    public const string Scanning = "Scanning";
+    public const string Explorer = "Explorer";
+    public const string Suggestions = "Suggestions";
+    public const string History = "History";
+    public const string Settings = "Settings";
+}
+
+/// <summary>
+/// Moves between screens. View models ask for a screen by name; this keeps the left menu's highlight
+/// in step, so a view model never touches a Frame or the NavigationView itself.
+/// </summary>
+public sealed class NavigationService
+{
+    private Frame? _frame;
+    private NavigationView? _menu;
+
+    /// <summary>True while this class changes the menu's selection itself (so the window doesn't navigate twice).</summary>
+    public bool IsUpdatingMenu { get; private set; }
+
+    public void Attach(Frame frame, NavigationView menu)
+    {
+        _frame = frame;
+        _menu = menu;
+    }
+
+    /// <summary>The screen showing now.</summary>
+    public string? CurrentPageKey { get; private set; }
+
+    public void Navigate(string pageKey)
+    {
+        if (_frame is null || pageKey == CurrentPageKey)
+        {
+            return;
+        }
+
+        CurrentPageKey = pageKey;
+        switch (pageKey)
+        {
+            case PageKeys.Explorer:
+                _frame.Navigate(typeof(ExplorerPage));
+                break;
+            case PageKeys.Scanning:
+                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Scanning", "The scanning screen arrives in the next task."));
+                break;
+            case PageKeys.Suggestions:
+                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Suggestions", "Arrives in Phase 2."));
+                break;
+            case PageKeys.History:
+                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("History", "Arrives in Phase 3."));
+                break;
+            case PageKeys.Settings:
+                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Settings", "Arrives later in Phase 1."));
+                break;
+            default:
+                _frame.Navigate(typeof(HomePage));
+                CurrentPageKey = pageKey = PageKeys.Home;
+                break;
+        }
+
+        HighlightMenuItem(pageKey == PageKeys.Scanning ? PageKeys.Home : pageKey);
+    }
+
+    private void HighlightMenuItem(string pageKey)
+    {
+        if (_menu is null)
+        {
+            return;
+        }
+
+        var item = _menu.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string)i.Tag == pageKey);
+        if (ReferenceEquals(_menu.SelectedItem, item))
+        {
+            return;
+        }
+
+        IsUpdatingMenu = true;
+        try
+        {
+            _menu.SelectedItem = item;
+        }
+        finally
+        {
+            IsUpdatingMenu = false;
+        }
+    }
+}

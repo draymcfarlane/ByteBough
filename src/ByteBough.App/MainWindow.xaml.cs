@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using ByteBough.App.Views;
+using ByteBough.App.Services;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -13,9 +13,12 @@ public sealed partial class MainWindow : Window
     private const int DesignWidth = 1280;
     private const int DesignHeight = 820;
 
-    public MainWindow()
+    private readonly NavigationService _navigation;
+
+    public MainWindow(NavigationService navigation)
     {
         InitializeComponent();
+        _navigation = navigation;
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -25,33 +28,27 @@ public sealed partial class MainWindow : Window
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale)));
 
-        Nav.SelectedItem = Nav.MenuItems[0];
+        _navigation.Attach(ContentFrame, Nav);
+        _navigation.Navigate(PageKeys.Home);
     }
 
+    // ItemInvoked fires on every click, even on the item that's already highlighted
+    // (Home stays highlighted on the Scanning screen, and clicking it must still go back to Home).
+    private void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is NavigationViewItem { Tag: string pageKey })
+        {
+            _navigation.Navigate(pageKey);
+        }
+    }
+
+    // Keyboard and accessibility tools can change the selection without a click.
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItem is not NavigationViewItem { Tag: string tag })
+        // Ignore the highlight changes NavigationService makes itself.
+        if (!_navigation.IsUpdatingMenu && args.SelectedItem is NavigationViewItem { Tag: string pageKey })
         {
-            return;
-        }
-
-        switch (tag)
-        {
-            case "Explorer":
-                ContentFrame.Navigate(typeof(ExplorerPage));
-                break;
-            case "Suggestions":
-                ContentFrame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Suggestions", "Arrives in Phase 2."));
-                break;
-            case "History":
-                ContentFrame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("History", "Arrives in Phase 3."));
-                break;
-            case "Settings":
-                ContentFrame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Settings", "Arrives later in Phase 1."));
-                break;
-            default:
-                ContentFrame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("What do you want to scan?", "The drive picker arrives later in Phase 1."));
-                break;
+            _navigation.Navigate(pageKey);
         }
     }
 

@@ -7,6 +7,7 @@
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="LiveChartsCore.SkiaSharpView.WinUI" Version="2.2.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <!-- Runs on Microsoft.Testing.Platform (opted in via global.json), so no VSTest packages are needed. -->

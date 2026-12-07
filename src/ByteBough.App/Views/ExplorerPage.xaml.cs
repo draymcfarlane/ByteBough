@@ -44,9 +44,9 @@ public sealed partial class ExplorerPage : Page
         }
     }
 
-    private static Windows.UI.Color ToColor(string hex)
+    private static global::Windows.UI.Color ToColor(string hex)
     {
         var c = SKColor.Parse(hex);
-        return Windows.UI.Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue);
+        return global::Windows.UI.Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue);
     }
 }
