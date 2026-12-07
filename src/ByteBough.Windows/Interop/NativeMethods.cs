@@ -37,4 +37,26 @@ internal static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static unsafe partial bool GetFileInformationByHandleEx(SafeFileHandle file,
         FileInfoByHandleClass fileInformationClass, void* fileInformation, uint bufferSize);
+
+    internal const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;
+    internal const int StorageDeviceProperty = 0;
+    internal const int StorageDeviceSeekPenaltyProperty = 7;
+    internal const int PropertyStandardQuery = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct StoragePropertyQuery
+    {
+        public int PropertyId;
+        public int QueryType;
+        public byte AdditionalParameters;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool DeviceIoControl(SafeFileHandle device, uint ioControlCode,
+        void* inBuffer, uint inBufferSize, void* outBuffer, uint outBufferSize, out uint bytesReturned, IntPtr overlapped);
+
+    /// <summary>Asks Windows where a known folder (Downloads, AppData...) really is, even if the user moved it.</summary>
+    [LibraryImport("shell32.dll")]
+    internal static unsafe partial int SHGetKnownFolderPath(Guid* folderId, uint flags, IntPtr token, out IntPtr path);
 }
