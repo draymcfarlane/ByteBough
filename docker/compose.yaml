@@ -1,0 +1,8 @@
+# docker compose -f docker/compose.yaml run --rm tests
+name: bytebough
+
+services:
+  tests:
+    build:
+      context: ..                       # the repo root, so the Dockerfile can copy src/ and tests/
+      dockerfile: docker/Dockerfile.tests

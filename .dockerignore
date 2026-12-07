@@ -1,0 +1,10 @@
+# Keep the Docker build context small: only Core and its tests are needed in the container.
+**/bin/
+**/obj/
+.git/
+.superpowers/
+.vs/
+docs/
+src/ByteBough.App/
+src/ByteBough.Windows/
+tests/ByteBough.Windows.Tests/

@@ -1,0 +1,19 @@
+# Runs ByteBough.Core's tests on Linux, to prove Core has no Windows-only code.
+# Usage (from the repo root):  docker compose -f docker/compose.yaml run --rm tests
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+WORKDIR /src
+
+# 1) Restore from the project files only. Docker caches each step ("layer"), so this
+#    slow download step is reused until a .csproj or a package version changes.
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/ByteBough.Core/ByteBough.Core.csproj src/ByteBough.Core/
+COPY tests/ByteBough.Core.Tests/ByteBough.Core.Tests.csproj tests/ByteBough.Core.Tests/
+RUN dotnet restore tests/ByteBough.Core.Tests/ByteBough.Core.Tests.csproj
+
+# 2) Copy the source and build. Only this layer reruns when code changes.
+COPY src/ByteBough.Core/ src/ByteBough.Core/
+COPY tests/ByteBough.Core.Tests/ tests/ByteBough.Core.Tests/
+RUN dotnet build tests/ByteBough.Core.Tests/ByteBough.Core.Tests.csproj --no-restore
+
+# 3) Running the container runs the tests.
+ENTRYPOINT ["dotnet", "test", "--project", "tests/ByteBough.Core.Tests/ByteBough.Core.Tests.csproj", "--no-build"]
