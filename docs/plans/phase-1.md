@@ -12,12 +12,14 @@
 
 ---
 
-## Needs your answer before I start
+## Decided: saving scan results (owner's choice)
 
-**Recent scans on Home.** The design shows "Open results" for a scan from 2 days ago, so results would need saving to disk. design.md doesn't say. The options:
-- **A (recommended):** save a short summary of each scan (path, date, size, file count) to `%LOCALAPPDATA%\ByteBough\recent-scans.json`. Scans from this session reopen instantly. Older ones show **Scan again** instead of **Open results**.
-- **B:** save the full results (roughly 50–100 MB for a whole drive) so any recent scan reopens without rescanning. This adds one task.
-- **C:** leave Recent scans out until Phase 3.
+**The user chooses.** A new **Scan results** section on the Settings page has two controls:
+- **Save full results so you can reopen them without scanning again** (on by default, which matches the design's "Open results"). When it's off, only a summary is kept (path, date, size, file count), and older scans show **Scan again**.
+- **Save results to:** a folder shown in monospace with a **Change…** button that opens the folder picker. The default is `%LOCALAPPDATA%\ByteBough\scans`. The section also shows how much space saved results use.
+- Network folders are refused. A folder that syncs to the cloud (inside OneDrive) is allowed, but with a warning that file names would leave this PC (safety rule 6).
+- The recent-scans list (`recent-scans.json`) and `settings.json` always stay in `%LOCALAPPDATA%\ByteBough`. Only the result files go to the chosen folder.
+- Full results are kept for the 10 most recent scans. When a scan drops off the list, ByteBough removes **its own** result file. It only ever removes a `.bbscan` file listed in its index that starts with ByteBough's header, never anything else.
 
 ## Calls I made (tell me if you disagree)
 
@@ -32,7 +34,7 @@
 9. **Folders with more than 500 items** show the largest 500 plus one "+ N smaller items" row, so the list stays smooth.
 10. **"Biggest so far" skips past folders where one child holds most of the size,** so it lists `Downloads` rather than `Users`. This matches the Scanning design.
 11. **The drive bar turns amber at 80% used** or more.
-12. **Visible but not working yet:** the Fast scan checkbox and **Clean up…** are disabled. The Explorer search box and **See suggestions** are hidden. The Suggestions, History and Settings pages say which phase they arrive in.
+12. **Visible but not working yet:** the Fast scan checkbox and **Clean up…** are disabled. The Explorer search box and **See suggestions** are hidden. The Suggestions and History pages say which phase they arrive in. Settings shows only its **Scan results** section, and the rest arrives in Phase 3.
 13. **Dark theme only** until Phase 3, as design §7 says.
 14. **Cancel keeps what was found** and opens Explorer with a "Scan cancelled, sizes are incomplete" note.
 15. **If LiveCharts2 2.2.0 doesn't work with Windows App SDK 2.7.0, I'll fall back to 1.8.260921001.** If it still fails, I'll stop and bring you options.
@@ -41,7 +43,7 @@
 
 - SDK: `global.json` pins `10.0.100` with `rollForward: latestFeature`. Core is `net10.0`. Windows is `net10.0-windows`. App is `net10.0-windows10.0.19041.0`, x64, `WindowsPackageType=None`, `WindowsAppSDKSelfContained=true`.
 - Core: no Windows APIs. Paths are Windows-style strings (`C:\Users\you`) and are compared **case-insensitively on every OS**. Numbers are formatted with `CultureInfo.InvariantCulture`, so tests behave the same in Docker.
-- Safety: Phase 1 has **no code that deletes, moves or writes user files.** Real drives are only ever read. Tests use only temp folders and the in-memory fake drive.
+- Safety: Phase 1 has **no code that deletes, moves or writes user files.** ByteBough writes and removes only its own files (settings, the recent-scans list and `.bbscan` result files). Real drives are only ever read. Tests use only temp folders and the in-memory fake drive.
 - No network calls and no telemetry.
 - Wording and layout match `docs/designs/`. Accent color is `#5BD68A`. Native WinUI controls and Mica are used instead of the hand-drawn window chrome.
 - Sizes are **size on disk** in binary units (1 GB = 1024³ bytes), like File Explorer.
@@ -276,23 +278,23 @@ public sealed class KnownFoldersProvider { KnownFolders Get(); }               /
 
 **Produces:**
 ```csharp
-public sealed record RecentScan(string Path, DateTime ScannedUtc, long SizeOnDisk, long Files);
-public sealed class RecentScansList { static RecentScansList Load(string json); string ToJson(); void Add(RecentScan scan); IReadOnlyList<RecentScan> Items; }
+public sealed record RecentScan(string Path, DateTime ScannedUtc, long SizeOnDisk, long Files, string? ResultFile = null); // ResultFile set in Task 11
+public sealed class RecentScansList { static RecentScansList Load(string json); string ToJson(); IReadOnlyList<RecentScan> Add(RecentScan scan); IReadOnlyList<RecentScan> Items; }
 public static class RelativeDate { string Describe(DateTime whenLocal, DateTime nowLocal); }
 ```
-- `RecentScansList` keeps the newest first, holds at most 10, and a new scan of the same path replaces the old one.
+- `RecentScansList` keeps the newest first, holds at most 10, and a new scan of the same path replaces the old one. `Add` returns the entries that were dropped, so Task 11 can remove their result files.
 
 **UI:**
 - The heading and subtitle are "What do you want to scan?".
 - Each drive card shows the name, drive letter, description, a usage bar that turns amber when nearly full, "412 GB used of 476 GB", "64 GB free" and **Scan C:**.
 - **Scan a folder…** uses the Windows App SDK `FolderPicker`.
 - The Fast scan checkbox is shown disabled.
-- Recent scans follow your answer to the question above (A, B or C).
+- Recent scans show the path, a relative date, size and file count. **Open results** appears for scans held in memory this session. Every other entry shows **Scan again** until Task 11 adds saved results.
 
 - [ ] Write the failing tests:
   - `RecentScansList`:
-    - The same path twice keeps one, newer, entry.
-    - 11 adds keep 10.
+    - The same path twice keeps one, newer, entry, and `Add` returns the replaced entry.
+    - 11 adds keep 10, and the 11th `Add` returns the oldest entry.
     - JSON round-trips.
     - Corrupt JSON gives an empty list and doesn't crash.
   - `RelativeDate`: the same day is `"Today"`, 1 day is `"Yesterday"`, 2 days is `"2 days ago"`, 7–13 days is `"Last week"`, earlier this year is `"Nov 8"`, and last year is `"Nov 8, 2025"`.
@@ -401,12 +403,71 @@ public sealed class Selection {
 - [ ] Run the app. Click slices and breadcrumbs, and use Open in File Explorer. Compare with `3-explorer.png`.
 - [ ] Commit: `Add Explorer donut chart, details panel and breadcrumb`
 
-### Task 11: Phase 1 check-up
+### Task 11: Saved scan results and the Scan results setting
+
+**Files:**
+- Create in Core: `Scans/ScanResultFile.cs`, `Scans/ScanResultsStore.cs`, `Scans/TreeLabeler.cs`, `Settings/AppSettings.cs`, `Settings/SettingsFile.cs`, `Settings/SaveFolderCheck.cs`, plus tests `Scans/ScanResultFileTests.cs`, `Scans/ScanResultsStoreTests.cs`, `Scans/TreeLabelerTests.cs`, `Settings/SettingsFileTests.cs` and `Settings/SaveFolderCheckTests.cs`
+- Create in Windows: `Folders/FolderLocationInfo.cs`, which finds the OneDrive folders (from the `OneDrive`, `OneDriveConsumer` and `OneDriveCommercial` environment variables) and checks whether a drive is a network drive
+- Create in App: `Services/SettingsService.cs`, `ViewModels/SettingsViewModel.cs`, `Views/SettingsPage.xaml(.cs)` (replacing the placeholder)
+- Modify: `ScanService` (record each finished or cancelled scan) and `HomeViewModel` (**Open results** loads a saved file). Remove the App's `Services/RecentScansStore.cs` from Task 7, because Core's `ScanResultsStore` takes over `recent-scans.json`.
+
+**Produces:**
+```csharp
+public sealed record ScanResultHeader(int FormatVersion, string RootPath, DateTime ScannedUtc, long? ExpectedBytes, ScanOutcome Outcome);
+public static class ScanResultFile {
+  void Write(Stream stream, ScanResultHeader header, ScanNode root);  // "BBSCAN" header, then Brotli-compressed nodes, depth-first, no recursion
+  (ScanResultHeader Header, ScanNode Root) Read(Stream stream);       // InvalidDataException for a wrong header, newer version or truncated file
+  bool HasOurHeader(Stream stream);
+}
+public static class TreeLabeler { void Apply(ScanNode root, ILabeler labeler); }  // labels parent-first and recomputes ContainsSystem
+public sealed record AppSettings(bool SaveFullResults = true, string? ResultsFolder = null);  // null = %LOCALAPPDATA%\ByteBough\scans
+public static class SettingsFile { AppSettings Load(string json); string ToJson(AppSettings settings); }  // bad or empty JSON gives defaults
+public enum SaveFolderProblem { None, NetworkFolder, CloudSynced }
+public static class SaveFolderCheck { SaveFolderProblem Check(string folder, IReadOnlyList<string> cloudRoots, bool isNetworkDrive); }
+public sealed class ScanResultsStore(string appDataFolder) {   // owns recent-scans.json; result files go to the folder in settings
+  IReadOnlyList<RecentScan> Recent { get; }
+  RecentScan Record(ScanResultHeader header, ScanNode root, AppSettings settings);  // writes a .bbscan if SaveFullResults, then removes files of dropped scans
+  (ScanResultHeader Header, ScanNode Root)? Open(RecentScan scan);                // null if there's no file or it can't be read
+  long SavedBytes();
+}
+```
+- **Labels aren't saved.** A reopened scan is labeled again with today's rules and installed apps, so labels never go stale.
+- **Files are written safely:** to `name.tmp`, then renamed. They are named `yyyyMMdd-HHmmss-<drive or folder>.bbscan`.
+- **Removing a file:** `ScanResultsStore` removes a result file only if it is listed in its index, ends in `.bbscan`, and passes `HasOurHeader`.
+
+**UI (Settings page, Scan results section, styled like `8-settings.png`):**
+- A checkbox labeled "Save full results so you can reopen them without scanning again".
+- "Save results to:" shows the folder, with a **Change…** button.
+- Below that, a line reads "Saved results use 140 MB".
+- Picking a network folder shows an error and keeps the old folder. Picking a OneDrive folder shows a warning: "This folder syncs to the cloud, so your file and folder names would leave this PC."
+- On Home, **Open results** now works for any recent scan with a saved file. Cancelled scans reopen with the "incomplete" note.
+
+- [ ] Write the failing tests:
+  - `ScanResultFile`:
+    - `Round_trip_keeps_shape_names_sizes_counts_dates_and_flags`, run on a fake-drive tree that includes `CouldNotRead` and `UnreadableSpace`
+    - `Odd_names_survive` (unicode, trailing dot)
+    - `Tree_10000_levels_deep_doesnt_overflow`
+    - `Wrong_header_throws`, `Newer_version_throws` and `Truncated_file_throws`
+  - `ScanResultsStore`, in a temp folder:
+    - `Full_results_write_a_bbscan_in_the_chosen_folder`
+    - `Summary_only_writes_no_result_file`
+    - `Eleventh_scan_removes_the_oldest_result_file`
+    - `Never_removes_a_file_without_our_header`
+    - `Open_returns_null_when_the_file_is_gone`
+    - `No_tmp_file_is_left_after_saving`
+  - `TreeLabeler`: `Relabels_a_loaded_tree_and_sets_ContainsSystem`
+  - `SettingsFile`: empty or corrupt JSON gives defaults (full results on, default folder), and settings round-trip.
+  - `SaveFolderCheck`: `\\server\share` gives `NetworkFolder`, a mapped network drive gives `NetworkFolder`, `C:\Users\you\OneDrive\Scans` gives `CloudSynced` (case-insensitive), and `D:\Scans` gives `None`.
+- [ ] Run `dotnet test` and confirm it FAILS, implement, then confirm it PASSES. Run the Docker tests and confirm they PASS. The store tests use temp folders, so they run on Linux too.
+- [ ] Scan a folder, close and reopen the app, and use **Open results**. Change the folder in Settings, run another scan, and confirm the new `.bbscan` lands there. Turn full results off and confirm new scans show **Scan again**.
+- [ ] Commit: `Add saved scan results with a choice of what to save and where`
+
+### Task 12: Phase 1 check-up
 
 **Files:**
 - Modify: `README.md` (how to run the app and the tests), `CLAUDE.md` (add `tests/ByteBough.Windows.Tests` to the layout)
 
 - [ ] Run `dotnet build` and expect 0 warnings. Run `dotnet test` (both test projects) and `docker compose -f docker/compose.yaml run --rm tests`, and expect all to pass.
-- [ ] Walk through the whole app: Home, scan a folder, scan C:, Explorer, cancel a scan. Take screenshots and fix any wording or layout that doesn't match the designs.
+- [ ] Walk through the whole app: Home, scan a folder, scan C:, Explorer, cancel a scan, restart the app and reopen a saved scan, then change where results are saved. Take screenshots and fix any wording or layout that doesn't match the designs.
 - [ ] Commit: `Phase 1 wrap-up: run instructions and layout docs`
 - [ ] Show you how to run the app and the Docker tests yourself.
