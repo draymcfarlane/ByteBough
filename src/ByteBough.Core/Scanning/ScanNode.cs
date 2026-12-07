@@ -30,13 +30,15 @@ public sealed class ScanNode
     private volatile bool _containsSystem;
     private volatile bool _couldNotRead;
 
-    internal ScanNode(string name, ScanNode? parent, NodeKind kind, FileAttributes attributes, DateTime lastWriteUtc)
+    internal ScanNode(string name, ScanNode? parent, NodeKind kind, FileAttributes attributes, DateTime lastWriteUtc,
+        DateTime? lastAccessUtc = null)
     {
         Name = name;
         Parent = parent;
         Kind = kind;
         Attributes = attributes;
         LastWriteUtc = lastWriteUtc;
+        LastAccessUtc = lastAccessUtc ?? lastWriteUtc;
     }
 
     /// <summary>The item's own name; for the scan's root, the full root path ("C:\").</summary>
@@ -51,6 +53,12 @@ public sealed class ScanNode
     public FileAttributes Attributes { get; }
 
     public DateTime LastWriteUtc { get; }
+
+    /// <summary>
+    /// When the item was last opened, as the file system reports it. Windows often doesn't keep this up
+    /// to date (see LastAccessTracking in ByteBough.Windows); then it's usually the last-changed time.
+    /// </summary>
+    public DateTime LastAccessUtc { get; }
 
     public Label Label { get; internal set; } = Label.Pending;
 

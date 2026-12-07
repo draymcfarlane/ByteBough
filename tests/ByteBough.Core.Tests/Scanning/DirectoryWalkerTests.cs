@@ -27,6 +27,20 @@ public class DirectoryWalkerTests
     }
 
     [Fact]
+    public async Task Last_access_is_kept_from_the_listing()
+    {
+        var written = new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var opened = new DateTime(2026, 6, 7, 8, 9, 10, DateTimeKind.Utc);
+        var drive = new FakeDrive().File(@"a\report.docx", 1 * MB, lastWriteUtc: written, lastAccessUtc: opened);
+
+        var session = await ScanAsync(drive);
+
+        var file = Find(session.Root, @"a\report.docx");
+        Assert.Equal(written, file.LastWriteUtc);
+        Assert.Equal(opened, file.LastAccessUtc);
+    }
+
+    [Fact]
     public async Task Progress_reports_what_was_found()
     {
         var drive = new FakeDrive().File(@"a\b\one.bin", 1 * MB).File(@"a\two.bin", 2 * MB);

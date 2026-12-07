@@ -11,4 +11,9 @@ public sealed record KnownFolders(
     string RoamingAppData,
     string LocalAppData,
     string LocalLowAppData,
-    string Downloads);
+    string Downloads,
+    string Desktop,
+    string Documents,
+    string Pictures,
+    string Music,
+    string Videos);

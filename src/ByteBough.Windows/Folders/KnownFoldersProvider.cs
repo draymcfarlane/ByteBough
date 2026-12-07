@@ -20,6 +20,11 @@ public sealed class KnownFoldersProvider
     private static readonly Guid LocalAppDataId = new("F1B32785-6FBA-4FCF-9D55-7B8E7F157091");
     private static readonly Guid LocalAppDataLowId = new("A520A1A4-1780-4FF6-BD18-167343C5AF16");
     private static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B");
+    private static readonly Guid DesktopId = new("B4BFCC3A-DB2C-424C-B029-7FE99A87C641");
+    private static readonly Guid DocumentsId = new("FDD39AD0-238F-46AF-ADB4-6C85480369C7");
+    private static readonly Guid PicturesId = new("33E28130-4E1E-4676-835A-98395C3BC3BB");
+    private static readonly Guid MusicId = new("4BD8D571-6D19-48D3-BE97-422220080E43");
+    private static readonly Guid VideosId = new("18989B1D-99B5-455B-841C-AB7C74E4DDFC");
 
     public KnownFolders Get()
     {
@@ -37,7 +42,12 @@ public sealed class KnownFoldersProvider
             RoamingAppData: Find(RoamingAppDataId) ?? Tidy(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData))!,
             LocalAppData: local,
             LocalLowAppData: Find(LocalAppDataLowId) ?? Path.Combine(Path.GetDirectoryName(local)!, "LocalLow"),
-            Downloads: Find(DownloadsId) ?? Path.Combine(profile, "Downloads"));
+            Downloads: Find(DownloadsId) ?? Path.Combine(profile, "Downloads"),
+            Desktop: Find(DesktopId) ?? Tidy(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)) ?? Path.Combine(profile, "Desktop"),
+            Documents: Find(DocumentsId) ?? Tidy(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)) ?? Path.Combine(profile, "Documents"),
+            Pictures: Find(PicturesId) ?? Tidy(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)) ?? Path.Combine(profile, "Pictures"),
+            Music: Find(MusicId) ?? Tidy(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)) ?? Path.Combine(profile, "Music"),
+            Videos: Find(VideosId) ?? Tidy(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)) ?? Path.Combine(profile, "Videos"));
     }
 
     private static unsafe string? Find(Guid folderId)

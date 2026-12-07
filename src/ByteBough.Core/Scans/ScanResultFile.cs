@@ -20,7 +20,8 @@ public sealed record ScanResultHeader(int FormatVersion, string RootPath, DateTi
 /// </remarks>
 public static class ScanResultFile
 {
-    public const int CurrentVersion = 1;
+    /// <summary>Version 2 added each item's last-opened date. Version 1 files still open (last opened = last changed).</summary>
+    public const int CurrentVersion = 2;
 
     private const uint EndMarker = 0x444E4542; // "BEND"
     private const byte CouldNotReadFlag = 1;
@@ -28,11 +29,15 @@ public static class ScanResultFile
 
     private static ReadOnlySpan<byte> Magic => "BBSCAN"u8;
 
-    public static void Write(Stream stream, ScanResultHeader header, ScanNode root)
+    public static void Write(Stream stream, ScanResultHeader header, ScanNode root) =>
+        Write(stream, header, root, CurrentVersion);
+
+    /// <summary>Writes an older format too, so tests can check that old files still open.</summary>
+    internal static void Write(Stream stream, ScanResultHeader header, ScanNode root, int formatVersion)
     {
         Span<byte> start = stackalloc byte[10];
         Magic.CopyTo(start);
-        BinaryPrimitives.WriteInt32LittleEndian(start[6..], CurrentVersion);
+        BinaryPrimitives.WriteInt32LittleEndian(start[6..], formatVersion);
         stream.Write(start);
 
         using var brotli = new BrotliStream(stream, CompressionLevel.Fastest, leaveOpen: true);
@@ -55,6 +60,11 @@ public static class ScanResultFile
             writer.Write(node.CouldNotRead ? CouldNotReadFlag : (byte)0);
             writer.Write((int)node.Attributes);
             writer.Write(node.LastWriteUtc.Ticks);
+            if (formatVersion >= 2)
+            {
+                writer.Write(node.LastAccessUtc.Ticks);
+            }
+
             writer.Write7BitEncodedInt64(node.SizeOnDisk);
             writer.Write7BitEncodedInt64(node.LogicalSize);
             writer.Write7BitEncodedInt64(node.FileCount);
@@ -110,7 +120,7 @@ public static class ScanResultFile
             }
 
             var header = new ScanResultHeader(version, rootPath, scannedUtc, hasExpected ? expected : null, outcome);
-            var root = ReadNode(reader, parent: null, out var rootChildCount);
+            var root = ReadNode(reader, version, parent: null, out var rootChildCount);
 
             // Each open folder: how many children the file says it has, and those read so far.
             var open = new Stack<OpenFolder>();
@@ -121,7 +131,7 @@ public static class ScanResultFile
 
             while (open.TryPeek(out var folder))
             {
-                var child = ReadNode(reader, folder.Node, out var childCount);
+                var child = ReadNode(reader, version, folder.Node, out var childCount);
                 folder.Children.Add(child);
                 if (folder.Children.Count == folder.Expected)
                 {
@@ -155,13 +165,14 @@ public static class ScanResultFile
         return stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && start.SequenceEqual(Magic);
     }
 
-    private static ScanNode ReadNode(BinaryReader reader, ScanNode? parent, out int childCount)
+    private static ScanNode ReadNode(BinaryReader reader, int version, ScanNode? parent, out int childCount)
     {
         var name = reader.ReadString();
         var kind = (NodeKind)reader.ReadByte();
         var flags = reader.ReadByte();
         var attributes = (FileAttributes)reader.ReadInt32();
         var lastWriteUtc = new DateTime(reader.ReadInt64(), DateTimeKind.Utc);
+        var lastAccessUtc = version >= 2 ? new DateTime(reader.ReadInt64(), DateTimeKind.Utc) : lastWriteUtc;
         var sizeOnDisk = reader.Read7BitEncodedInt64();
         var logicalSize = reader.Read7BitEncodedInt64();
         var files = reader.Read7BitEncodedInt64();
@@ -174,7 +185,7 @@ public static class ScanResultFile
             throw new InvalidDataException("This scan file is damaged.");
         }
 
-        var node = new ScanNode(name, parent, kind, attributes, lastWriteUtc)
+        var node = new ScanNode(name, parent, kind, attributes, lastWriteUtc, lastAccessUtc)
         {
             CouldNotRead = (flags & CouldNotReadFlag) != 0,
         };

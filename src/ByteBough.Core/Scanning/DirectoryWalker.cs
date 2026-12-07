@@ -167,7 +167,7 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
             {
                 var entry = entries[i];
                 var child = new ScanNode(entry.Name, folder, entry.IsFolder ? NodeKind.Folder : NodeKind.File,
-                    entry.Attributes, entry.LastWriteUtc);
+                    entry.Attributes, entry.LastWriteUtc, entry.LastAccessUtc);
 
                 if (!entry.IsFolder)
                 {

@@ -1,21 +1,12 @@
 using ByteBough.Core.Labels;
 using ByteBough.Core.Scanning;
+using ByteBough.Core.Tests.Fakes;
 
 namespace ByteBough.Core.Tests.Labels;
 
 public class LabelEngineTests
 {
-    private static readonly KnownFolders Folders = new(
-        SystemDrive: @"C:\",
-        Windows: @"C:\Windows",
-        ProgramFiles: @"C:\Program Files",
-        ProgramFilesX86: @"C:\Program Files (x86)",
-        ProgramData: @"C:\ProgramData",
-        UserProfile: @"C:\Users\you",
-        RoamingAppData: @"C:\Users\you\AppData\Roaming",
-        LocalAppData: @"C:\Users\you\AppData\Local",
-        LocalLowAppData: @"C:\Users\you\AppData\LocalLow",
-        Downloads: @"C:\Users\you\Downloads");
+    private static readonly KnownFolders Folders = TestFolders.You;
 
     private static readonly InstalledApp XyzEditor = new("Xyz Editor 2.3 (64-bit)", "Xyz Corp", @"C:\Program Files\Xyz Editor");
     private static readonly InstalledApp Steam = new("Steam", "Valve Corporation", @"C:\Program Files (x86)\Steam");
@@ -277,21 +268,61 @@ public class LabelEngineTests
     }
 
     [Theory]
-    [InlineData(@"C:\", LabelKind.Drive)]
-    [InlineData(@"C:\Windows", LabelKind.System)]
-    [InlineData(@"C:\Program Files", LabelKind.InstalledApps)]
-    [InlineData(@"C:\Users\you\AppData", LabelKind.AppData)]
-    [InlineData(@"C:\Program Files\Xyz Editor", LabelKind.AppOwned)]
-    [InlineData(@"C:\Users\you\AppData\Local\npm-cache", LabelKind.Cache)]
-    [InlineData(@"C:\Users\you\AppData\Local\Temp", LabelKind.Temp)]
-    [InlineData(@"C:\Users\you\Documents", LabelKind.YourFiles)]
-    [InlineData(@"C:\Intel", LabelKind.Unknown)]
-    public void Only_System_is_unselectable(string path, LabelKind kind)
+    [InlineData(@"C:\", LabelKind.Drive, false)]
+    [InlineData(@"C:\Windows", LabelKind.System, false)]
+    [InlineData(@"C:\Program Files", LabelKind.InstalledApps, true)]
+    [InlineData(@"C:\Users\you\AppData", LabelKind.AppData, false)]
+    [InlineData(@"C:\Program Files\Xyz Editor", LabelKind.AppOwned, true)]
+    [InlineData(@"C:\Users\you\AppData\Local\npm-cache", LabelKind.Cache, true)]
+    [InlineData(@"C:\Users\you\AppData\Local\Temp", LabelKind.Temp, true)]
+    [InlineData(@"C:\Users\you\Documents", LabelKind.YourFiles, false)]
+    [InlineData(@"C:\Users\you\Documents\taxes", LabelKind.YourFiles, true)]
+    [InlineData(@"C:\Intel", LabelKind.Unknown, true)]
+    public void Only_System_items_and_Windows_own_folders_are_unselectable(string path, LabelKind kind, bool selectable)
     {
         var label = LabelOf(path);
 
         Assert.Equal(kind, label.Kind);
-        Assert.Equal(kind != LabelKind.System, label.Selectable);
+        Assert.Equal(selectable, label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you\Downloads")]
+    [InlineData(@"C:\Users\you\Desktop")]
+    [InlineData(@"C:\Users\you\Documents")]
+    [InlineData(@"C:\Users\you\Pictures")]
+    [InlineData(@"C:\Users\you\Music")]
+    [InlineData(@"C:\Users\you\Videos")]
+    public void Known_folders_themselves_cant_be_ticked(string folder)
+    {
+        var label = LabelOf(folder);
+        var inside = LabelOf(folder + @"\holiday.zip", isFile: true);
+
+        Assert.False(label.Selectable);
+        Assert.Equal("Windows uses this folder. You can tick what's inside it.", label.Reason);
+        Assert.Equal(LabelKind.YourFiles, inside.Kind);
+        Assert.True(inside.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\")]
+    [InlineData(@"D:\")]
+    [InlineData(@"C:\Users\you")]
+    [InlineData(@"C:\Users\you\AppData")]
+    [InlineData(@"C:\Users\you\AppData\Roaming")]
+    [InlineData(@"C:\Users\you\AppData\Local")]
+    [InlineData(@"C:\Users\you\AppData\LocalLow")]
+    public void Drive_root_user_folder_and_AppData_folders_cant_be_ticked(string folder)
+    {
+        Assert.False(LabelOf(folder).Selectable);
+    }
+
+    [Fact]
+    public void Things_inside_the_user_folder_and_AppData_can_still_be_ticked()
+    {
+        Assert.True(LabelOf(@"C:\Users\you\projects").Selectable);
+        Assert.True(LabelOf(@"C:\Users\you\AppData\Roaming\XyzEditor").Selectable);
+        Assert.True(LabelOf(@"D:\Games").Selectable);
     }
 
     /// <summary>Labels every folder from the drive root down, parent first, the way the walker does.</summary>

@@ -14,7 +14,12 @@ namespace ByteBough.Core.Labels;
 /// </remarks>
 public sealed class LabelEngine : ILabeler
 {
-    private static readonly Label DriveLabel = new(LabelKind.Drive, "Drive", "Everything on this drive.", Selectable: true);
+    // Safety: a drive, your user folder and Windows' own folders (Downloads, AppData...) can't be ticked as a
+    // whole. Removing one would break Windows or apps. What's inside them can still be ticked.
+    private const string WindowsFolderReason = "Windows uses this folder. You can tick what's inside it.";
+
+    private static readonly Label DriveLabel = new(LabelKind.Drive, "Drive",
+        "Everything on this drive. You can tick what's inside it.", Selectable: false);
 
     private static readonly Label SystemRootFileLabel = new(LabelKind.System, "System",
         "An item Windows marks as part of the system, in the drive's top folder. Windows needs it.", Selectable: false);
@@ -36,10 +41,12 @@ public sealed class LabelEngine : ILabeler
         "Where apps are installed. Remove apps in Settings > Apps so they're uninstalled properly.", Selectable: true);
 
     private readonly Label _appDataRootLabel = new(LabelKind.AppData, "App data",
-        "Where apps keep settings, caches and other data for your account.", Selectable: true);
+        "Where apps keep settings, caches and other data for your account. " + WindowsFolderReason, Selectable: false);
 
     private readonly Label _appDataFolderLabel = new(LabelKind.AppData, "App data",
-        "Where apps keep settings, caches and other data for your account.", Selectable: true);
+        "Where apps keep settings, caches and other data for your account. " + WindowsFolderReason, Selectable: false);
+
+    private readonly Label _windowsFolderLabel = new(LabelKind.YourFiles, "Your files", WindowsFolderReason, Selectable: false);
 
     private readonly Label _programDataLabel = new(LabelKind.AppData, "App data",
         "Where apps keep data for every account on this PC.", Selectable: true);
@@ -79,7 +86,8 @@ public sealed class LabelEngine : ILabeler
         if (node.Parent is null && !WinPath.IsDriveRoot(node.Name)
             && WinPath.GetParent(node.Name) is { } parentPath && LabeledChain(parentPath) is { } parent)
         {
-            return Decide(new ScanNode(WinPath.GetName(node.Name), parent, node.Kind, node.Attributes, node.LastWriteUtc));
+            return Decide(new ScanNode(WinPath.GetName(node.Name), parent, node.Kind, node.Attributes, node.LastWriteUtc,
+                node.LastAccessUtc));
         }
 
         return Decide(node);
@@ -259,6 +267,15 @@ public sealed class LabelEngine : ILabeler
         AddContainer(_folders.LocalLowAppData, _appDataFolderLabel);
         AddContainer(_folders.ProgramData, _programDataLabel);
         AddContainer(users, _usersLabel);
+        foreach (var folder in new[]
+        {
+            _folders.UserProfile, _folders.Desktop, _folders.Documents, _folders.Downloads,
+            _folders.Pictures, _folders.Music, _folders.Videos,
+        })
+        {
+            AddContainer(folder, _windowsFolderLabel);
+        }
+
         _containers.Add(DriveLabel);
 
         void AddContainer(string? path, Label label)

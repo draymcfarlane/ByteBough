@@ -36,10 +36,10 @@ public sealed class FakeDrive : IDirectoryReader
     public Action<int>? OnRead { get; set; }
 
     public FakeDrive File(string path, long size, long? logicalSize = null, DateTime? lastWriteUtc = null,
-        FileAttributes attributes = FileAttributes.Normal)
+        FileAttributes attributes = FileAttributes.Normal, DateTime? lastAccessUtc = null)
     {
         AddEntry(path, new DirectoryEntry(NameOf(path), false, logicalSize ?? size, size, attributes, 0,
-            lastWriteUtc ?? DefaultTime, lastWriteUtc ?? DefaultTime, _nextFileId++));
+            lastWriteUtc ?? DefaultTime, lastAccessUtc ?? lastWriteUtc ?? DefaultTime, _nextFileId++));
         return this;
     }
 

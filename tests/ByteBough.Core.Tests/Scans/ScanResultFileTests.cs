@@ -43,6 +43,39 @@ public class ScanResultFileTests
     }
 
     [Fact]
+    public async Task Version_2_round_trips_last_access()
+    {
+        var opened = new DateTime(2026, 6, 7, 8, 9, 10, DateTimeKind.Utc);
+        var drive = new FakeDrive().File(@"a\report.docx", 4096,
+            lastWriteUtc: new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc), lastAccessUtc: opened);
+        var original = await TestScan.RootOf(drive);
+
+        var (header, copy) = Read(Bytes(Header(@"C:\"), original));
+
+        Assert.Equal(2, header.FormatVersion);
+        Assert.Equal(opened, TestScan.Find(copy, @"a\report.docx").LastAccessUtc);
+    }
+
+    [Fact]
+    public async Task Version_1_file_still_opens_with_last_access_equal_to_last_write()
+    {
+        var written = new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+        var drive = new FakeDrive().File(@"a\report.docx", 4096, lastWriteUtc: written,
+            lastAccessUtc: new DateTime(2026, 6, 7, 0, 0, 0, DateTimeKind.Utc));
+        var original = await TestScan.RootOf(drive);
+        using var stream = new MemoryStream();
+        ScanResultFile.Write(stream, Header(@"C:\") with { FormatVersion = 1 }, original, formatVersion: 1);
+
+        var (header, copy) = Read(stream.ToArray());
+
+        Assert.Equal(1, header.FormatVersion);
+        var file = TestScan.Find(copy, @"a\report.docx");
+        Assert.Equal(written, file.LastWriteUtc);
+        Assert.Equal(written, file.LastAccessUtc);
+        Assert.Equal(4096, file.SizeOnDisk);
+    }
+
+    [Fact]
     public void Labels_are_not_saved()
     {
         var root = Chain(depth: 1);
@@ -155,6 +188,7 @@ public class ScanResultFileTests
             Assert.Equal(e.Kind, a.Kind);
             Assert.Equal(e.Attributes, a.Attributes);
             Assert.Equal(e.LastWriteUtc, a.LastWriteUtc);
+            Assert.Equal(e.LastAccessUtc, a.LastAccessUtc);
             Assert.Equal(e.SizeOnDisk, a.SizeOnDisk);
             Assert.Equal(e.LogicalSize, a.LogicalSize);
             Assert.Equal(e.FileCount, a.FileCount);

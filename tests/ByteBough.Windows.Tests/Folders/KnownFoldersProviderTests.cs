@@ -25,4 +25,18 @@ public class KnownFoldersProviderTests
 
         Assert.NotEqual(folders.ProgramFiles, folders.ProgramFilesX86, StringComparer.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Provider_returns_desktop_and_documents()
+    {
+        var folders = new KnownFoldersProvider().Get();
+
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), folders.Desktop, ignoreCase: true);
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), folders.Documents, ignoreCase: true);
+        foreach (var folder in new[] { folders.Desktop, folders.Documents, folders.Pictures, folders.Music, folders.Videos })
+        {
+            Assert.True(Path.IsPathFullyQualified(folder), "a user folder isn't a full path");
+            Assert.False(folder.EndsWith(Path.DirectorySeparatorChar));
+        }
+    }
 }
