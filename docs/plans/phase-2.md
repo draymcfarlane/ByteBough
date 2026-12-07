@@ -26,6 +26,8 @@
 
 **Task 1 builds the installer and the release pipeline first, before any clean-up code exists.** Once Task 1 is done, I'll ask you whether to merge it into `main` and push the tag `v0.1.0`. GitHub then builds `ByteBough-Setup.exe` and attaches it to a **draft** release of Phase 1: scan and explore, which only reads files. You press **Publish** on GitHub when you're happy with it.
 
+**The update checker (Task 13) is built next, right after Task 2, and released as `v0.1.1`.** Every later version then arrives through the app itself. A copy of v0.1.0 has no update checker, so it has to be updated to v0.1.1 by hand once. If v0.1.0 isn't published yet, you can skip it and publish v0.1.1 as the first release.
+
 The end of Phase 2 gets `v0.2.0` the same way, with clean-up included. Any later release is the same two steps:
 - Run `git tag v0.2.1` and `git push origin v0.2.1`.
 - Press Publish on the draft.
@@ -68,6 +70,15 @@ The end of Phase 2 gets `v0.2.0` the same way, with clean-up included. Any later
 23. **A small tool, `tools/make-playground.cs`, fills the playground with messy test files.** The real-app walkthrough cleans only those. Safe caches and Old downloads depend on your real AppData and Downloads folders, so they're covered by tests and only *looked at* in the app.
 24. **The Recycle Bin tests use real Windows calls.** They leave a few small `bytebough-test-…` files in your Recycle Bin; you can empty them whenever you like.
 
+**Updates (Task 13, the same way Drayspo Studio does it)**
+25. **ByteBough asks GitHub for the newest release** when it starts (after 5 seconds) and every 6 hours while it's open. A **Check for updates** button in Settings checks right away. The request carries only the app's version in its User-Agent. Your files, names and paths are never sent.
+26. **Automatic checks are on by default,** with a Settings checkbox to turn them off. The design said the only network call is the optional rules download, so `docs/design.md` gets updated to say this too.
+27. **It always asks before installing:** "A new version is ready", with the notes for every version you're missing, then **Later** or **Update now**. **Later** keeps it quiet until ByteBough restarts or an even newer version comes out. A sidebar card ("Update available") stays until you update.
+28. **Only full releases are offered.** Drafts and pre-releases are ignored. A development build (`dotnet run`) never updates itself.
+29. **The download is checked before it runs.** Each release gets a `ByteBough-Setup.exe.sha256` file, made by the release job. The installer must come from this repo's GitHub Releases and its SHA-256 must match, or it's deleted and nothing is installed.
+30. **Installing runs the normal installer silently** for the same scope you installed (just you, or everyone, which shows the Windows admin prompt). ByteBough closes, Setup shows its small progress window, then opens ByteBough again. A copy that wasn't installed by the installer gets **Open release page** instead of **Update now**.
+31. **Update now is disabled while a scan or a clean-up is running.**
+
 ## Global constraints
 
 - Everything in Phase 1's global constraints still applies:
@@ -85,7 +96,7 @@ The end of Phase 2 gets `v0.2.0` the same way, with clean-up included. Any later
 - **No permanent deletes of user items.** The only `File.Delete` or `Directory.Delete` on a user path is `MoveExecutor` removing originals after every copy was verified. ByteBough's own files (results, temp files, the log) are the only other deletes. The Task 12 check-up searches the code for this.
 - Every clean-up outcome, including skips and failures, is appended to `%LOCALAPPDATA%\ByteBough\cleanup-log.jsonl` as it happens, one line per item.
 - **Tests that clean or move work only inside temp folders they create,** under `%TEMP%\ByteBough.Tests`.
-- No network calls from the app and no telemetry. GitHub Actions only builds; it never sees your files.
+- No telemetry. The app's only network use is the update check (one request to GitHub's Releases API) and, after you click **Update now**, the installer download. GitHub Actions only builds; it never sees your files.
 - Commits are authored by you, with no `Co-Authored-By` lines, so the owner stays the sole contributor.
 - Before every commit:
   - `dotnet build` with 0 warnings
@@ -102,6 +113,7 @@ These are inputs the design implies but doesn't spell out. Each one has a test i
 3. **Things change between the scan and the clean-up:** an item is deleted, renamed or in use. Each is reported ("Not found", "In use"), the rest carries on, and everything is logged. [Tasks 9, 10]
 4. **OneDrive online-only files and hard links in the duplicate search.** Online-only files are never downloaded. Two hard links to one file are never offered as duplicates, because removing one frees nothing. [Task 3]
 5. **Overlapping picks:** a folder and something inside it, or one file in two suggestion groups. It is acted on once and its size is counted once. [Tasks 6, 8]
+6. **A bad or interrupted update download:** the connection drops, the file is damaged, or GitHub's reply is garbled. Nothing gets installed, no half-file is left behind, and you get **Try again**. [Task 13]
 
 ---
 
@@ -563,6 +575,7 @@ public sealed class MovePrechecks(IVolumeInfo volumes) : ICleanupPrechecks; // G
   - `ExplorerViewModel` and `ExplorerPage.xaml`: **Clean up…** is enabled when something is ticked
   - `SuggestionsViewModel`
   - `App.xaml.cs`: `CleanupLock.Development` in Debug and `CleanupLock.None` in Release, via `#if DEBUG`
+  - `UpdateViewModel`: **Update now** is disabled while a clean-up runs (call 31)
 
 **Builds:**
 - **Step 1** as in `5-cleanup-review.png`:
@@ -598,4 +611,113 @@ public sealed class MovePrechecks(IVolumeInfo volumes) : ICleanupPrechecks; // G
 - [ ] Search the code: `File.Delete` and `Directory.Delete` on user paths appear only in `MoveExecutor`'s remove-after-copy.
 - [ ] Walk through the whole app on the playground: scan it, check Suggestions, clean up to the Recycle Bin and to a folder, check the Result page, then restart and reopen the saved scan. Also scan C:\ and look at Suggestions without cleaning anything.
 - [ ] Commit: `Phase 2 wrap-up: playground tool, release docs and rulings`
-- [ ] **Ask you:** "Merge phase-2 into main and tag v0.2.0?" On yes: push `main` and the tag, and check the draft release has the new `ByteBough-Setup.exe`.
+- [ ] **Ask you:** "Merge phase-2 into main and tag v0.2.0?" On yes: push `main` and the tag, and check the draft release has the new `ByteBough-Setup.exe` and its `.sha256`.
+
+### Task 13: Check for updates and install them
+
+Built right after Task 2 and released as `v0.1.1` (see "When you get the .exe"). Calls 25–31 apply.
+
+**Files:**
+- Create in Core, `Updates/`:
+  - `AppVersion.cs`: `public readonly record struct AppVersion(int Major, int Minor, int Patch, string? Prerelease) : IComparable<AppVersion>`, with `static bool TryParse(string? text, out AppVersion version)` (an optional leading `v`; `+build` text ignored) and `bool IsDevelopmentBuild` (true only for `0.0.0-dev`)
+  - `UpdateFinder.cs`: `static UpdateCheckResult Find(string releasesJson, AppVersion installed)`. The result is up to date, an `UpdateOffer`, a development build, or a failed check with its message. It never throws on a bad reply.
+  - `UpdateOffer.cs`: `sealed record UpdateOffer(AppVersion Version, Uri InstallerUrl, Uri HashUrl, Uri ReleasePage, long InstallerSize, IReadOnlyList<ReleaseNote> Notes)` and `sealed record ReleaseNote(AppVersion Version, string Text)`
+  - `Sha256File.cs`: `static string? ParseHash(string text)`
+  - `UpdateDownloader.cs`: `UpdateDownloader(HttpClient http)` with `Task<string> DownloadAsync(UpdateOffer offer, string folder, IProgress<DownloadProgress>? progress, CancellationToken ct)`. It returns the checked installer's path, or throws `UpdateDownloadException` carrying the message to show.
+  - `ReleaseNotesText.cs`: `static string ToPlainText(string markdown)`
+  - `UpdateInstall.cs`: `static InstallKind Detect(string appFolder, bool hasUninstaller, string programFilesFolder)` (`PerUser`, `AllUsers`, `NotInstalled`) and `static string Arguments(InstallKind kind)`
+  - `UpdatePrompt.cs`: `static bool ShouldOpenDialog(AppVersion offered, AppVersion? putOff, bool manual)`
+- Modify Core: `Settings/AppSettings.cs` gains `bool CheckForUpdates = true`.
+- Create in App:
+  - `Services/UpdateService.cs`: the `HttpClient`, the 5-second and 6-hour timers, and starting the installer
+  - `ViewModels/UpdateViewModel.cs`
+  - `Views/UpdateDialog.xaml(.cs)`
+- Modify App:
+  - `MainWindow.xaml`: the update card in the sidebar's footer
+  - `SettingsPage.xaml` and `SettingsViewModel`: an **Updates** card
+- Modify:
+  - `installer/ByteBough.iss`: when Setup is run with `/RELAUNCH=1`, it opens ByteBough after installing, as the normal user and never elevated
+  - `.github/workflows/ci.yml`: the release job runs `sha256sum ByteBough-Setup.exe > ByteBough-Setup.exe.sha256` and attaches both files
+  - `docs/design.md`: the privacy line and the Settings list
+- Create: `tools/fake-update-feed.cs`, a small local web server for the end-to-end test
+- Tests: `tests/ByteBough.Core.Tests/Updates/`
+
+**How the check works:**
+- `GET https://api.github.com/repos/draymcfarlane/ByteBough/releases?per_page=30`, with `User-Agent: ByteBough/<version>` and a 15-second timeout. Nothing else is sent.
+- From the reply, ignore drafts, pre-releases and tags that aren't a version.
+- A release counts only if it has both `ByteBough-Setup.exe` and `ByteBough-Setup.exe.sha256`, and both download links start with `https://github.com/draymcfarlane/ByteBough/releases/download/`.
+- Offer the newest one above the installed version. The notes cover every newer release, newest first.
+- **Test feed:** `BYTEBOUGH_UPDATE_FEED` replaces the address, but only if it is `http://localhost` or `http://127.0.0.1`. Its files must then come from that same address.
+
+**How the install works:**
+- Fetch the `.sha256` first. Then stream the installer to `%TEMP%\ByteBough-Update\ByteBough-Setup-<version>.exe.part`, hashing it as it downloads.
+- If the hash matches, rename it to `.exe`. If not, delete it: "The download didn't match the release, so it wasn't installed. Try again."
+- Cancelling or a dropped connection also deletes the `.part`. Older files in that folder are cleared before each download; it holds only ByteBough's own downloads.
+- Run it with `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RELAUNCH=1`, plus `/CURRENTUSER` or `/ALLUSERS` from `UpdateInstall.Detect`. Then ByteBough exits.
+- **Which scope:** with no `unins000.exe` next to `ByteBough.exe`, the copy wasn't installed by Setup, so it gets **Open release page**. Under Program Files means everyone; anywhere else means the current user.
+
+**Wording:**
+- **Dialog** (a `ContentDialog`):
+  - title "A new version is ready", then "Version 0.2.0 is out. You have version 0.1.1."
+  - **What's new** with the notes as plain text, and a **Release page** link
+  - **Later** / **Update now**
+  - while downloading: "Downloading… 23.4 MB of 68.4 MB", a progress bar and **Cancel**
+  - then: "Installing. ByteBough will close and open again in a moment."
+  - on failure: "Couldn't download the update. Check your connection and try again." with **Try again**
+- **Sidebar card**, shown only when an update is found: "Update available", "v0.2.0 is ready to install", **Update** and **What's new**. While downloading it shows the percentage and a bar.
+- **Settings, Updates card:**
+  - "Version 0.1.1"
+  - a checkbox, "Check for updates automatically", with "ByteBough asks GitHub for the newest version when it starts and every 6 hours. Your file names and paths never leave this PC."
+  - **Check for updates**, with the status: "Checking…", "ByteBough is up to date.", "Version 0.2.0 is available.", "Couldn't check for updates. Check your connection and try again." or "This is a development build, so it doesn't update itself."
+- **Automatic checks that fail stay silent.** A manual check always shows its result.
+
+- [ ] Write the failing Core tests, watch them fail, then make them pass:
+  - `AppVersionTests`:
+    - `Parses_tags_and_plain_versions` (`v0.2.0`, `0.2.0`, `1.10.3-ci.42`, `0.2.0+abc`)
+    - `Rejects_bad_versions` (empty, `v1`, `1.2`, `1.2.x`, null)
+    - `Orders_by_number_not_text` (0.10.0 > 0.9.0)
+    - `A_prerelease_is_older_than_its_release`
+    - `Only_0_0_0_dev_is_a_development_build`
+  - `UpdateFinderTests`:
+    - `Newest_newer_release_with_both_files_is_offered`
+    - `Drafts_and_prereleases_are_never_offered`
+    - `Release_missing_its_hash_file_is_passed_over`
+    - `Same_or_older_version_is_up_to_date`
+    - `Notes_list_every_newer_version_newest_first`
+    - `Files_hosted_anywhere_else_are_refused`
+    - `Garbled_reply_is_a_failed_check_not_a_crash`
+    - `Development_build_is_never_offered_an_update`
+  - `Sha256FileTests`:
+    - `Reads_the_hash_from_sha256sum_output`
+    - `Reads_a_bare_hash_in_either_case`
+    - `Wrong_length_or_letters_give_no_hash`
+  - `UpdateDownloaderTests`, using a fake `HttpMessageHandler` and a temp folder:
+    - `Matching_download_returns_the_installer`
+    - `Damaged_download_is_deleted_and_reported`
+    - `Progress_counts_up_to_the_full_size`
+    - `Cancel_leaves_no_partial_file`
+    - `Dropped_connection_leaves_no_partial_file`
+    - `Older_downloads_are_cleared_first`
+  - `ReleaseNotesTextTests`: `GitHub_notes_become_plain_text` (headings, `*` bullets become `•`, bold removed, `[text](url)` becomes `text`)
+  - `UpdateInstallTests`:
+    - `Per_user_install_updates_for_the_current_user`
+    - `Program_Files_install_updates_for_everyone`
+    - `Without_the_uninstaller_it_cannot_update_itself`
+    - `Arguments_are_silent_and_relaunch`
+  - `UpdatePromptTests`:
+    - `Automatic_check_opens_the_dialog_once_per_version`
+    - `Manual_check_always_opens_it`
+    - `A_version_newer_than_the_one_put_off_opens_it_again`
+  - `SettingsFileTests`: `Old_settings_files_check_for_updates`
+- [ ] Commit: `Find and download updates from GitHub Releases, checked against their SHA-256`
+- [ ] Build the App side, the `.iss` change, the workflow change and `tools/fake-update-feed.cs`.
+- [ ] **End-to-end on this PC, with your OK, as in Task 1:**
+  - Build installers `0.1.90` and `0.1.91`. Install 0.1.90 for your user only.
+  - Serve 0.1.91 from the fake feed and start ByteBough with `BYTEBOUGH_UPDATE_FEED` set.
+  - Check the dialog and the card, then **Update now**: it downloads, closes, installs and reopens, and Settings says "Version 0.1.91".
+  - Also check that a wrong `.sha256` shows the error and installs nothing, and that **Later** keeps the dialog shut on the next 6-hour check.
+  - Uninstall afterwards. `%LOCALAPPDATA%\ByteBough` must still be there.
+  - Take screenshots of the ByteBough window only.
+- [ ] Commit: `Add the update dialog, sidebar card and Settings card, and attach a SHA-256 file to releases`
+- [ ] Push `phase-2` and check CI is green.
+- [ ] **Ask you:** "Merge into main and tag v0.1.1?" On yes: push `main` and the tag, and check the draft has both files. Once it's published, an installed v0.1.1 should say "ByteBough is up to date."
