@@ -38,8 +38,9 @@ public sealed class DriveProvider : IDriveProvider
                     ? drive.DriveType == DriveType.Removable ? "USB Drive" : "Local Disk"
                     : drive.VolumeLabel;
 
-                drives.Add(new DriveSummary(root, name, DriveDescription.Describe(GetMedia(root), isSystemDrive),
-                    isSystemDrive, drive.TotalSize, drive.TotalFreeSpace));
+                var media = GetMedia(root);
+                drives.Add(new DriveSummary(root, name, DriveDescription.Describe(media, isSystemDrive),
+                    isSystemDrive, drive.TotalSize, drive.TotalFreeSpace, media));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

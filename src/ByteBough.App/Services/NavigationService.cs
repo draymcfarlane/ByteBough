@@ -49,7 +49,7 @@ public sealed class NavigationService
                 _frame.Navigate(typeof(ExplorerPage));
                 break;
             case PageKeys.Scanning:
-                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Scanning", "The scanning screen arrives in the next task."));
+                _frame.Navigate(typeof(ScanningPage));
                 break;
             case PageKeys.Suggestions:
                 _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Suggestions", "Arrives in Phase 2."));

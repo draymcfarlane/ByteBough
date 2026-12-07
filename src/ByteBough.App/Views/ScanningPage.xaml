@@ -1,0 +1,221 @@
+<Page
+    x:Class="ByteBough.App.Views.ScanningPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:ByteBough.App.ViewModels">
+
+    <Page.Resources>
+        <!-- One of the four counters under the progress bar. -->
+        <Style x:Key="TileStyle" TargetType="Border">
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style x:Key="TileLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="TileValueStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer>
+        <StackPanel Padding="36,32,36,32" Spacing="24">
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="4">
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind ViewModel.ModeText, Mode=OneWay}" />
+                    <TextBlock
+                        Style="{StaticResource PageTitleTextStyle}"
+                        Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.Title, Mode=OneWay}" />
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    Padding="16,10"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.ExploreResultsSoFarCommand}"
+                    Content="Explore results so far" />
+                <Button
+                    Grid.Column="2"
+                    Padding="16,10"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.CancelCommand}"
+                    Content="Cancel">
+                    <!--
+                        Lightweight styling: these keys replace the brushes the Button's own template looks up,
+                        so every state (normal, hover, pressed) gets the muted red from the design.
+                    -->
+                    <Button.Resources>
+                        <SolidColorBrush x:Key="ButtonBackground" Color="#3A2224" />
+                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#4A2A2D" />
+                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2E1B1D" />
+                        <SolidColorBrush x:Key="ButtonBorderBrush" Color="#5C3236" />
+                        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#7A4247" />
+                        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#5C3236" />
+                        <SolidColorBrush x:Key="ButtonForeground" Color="#F4A3A6" />
+                        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F8BFC1" />
+                        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E58C90" />
+                    </Button.Resources>
+                </Button>
+            </Grid>
+
+            <StackPanel Spacing="8">
+                <!-- Whole drive: how much of the drive's used space has been found. -->
+                <Grid
+                    Height="10"
+                    Background="{ThemeResource BarTrackBrush}"
+                    CornerRadius="5"
+                    Visibility="{x:Bind ViewModel.IsWholeDrive, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{x:Bind ViewModel.DoneWidth, Mode=OneWay}" />
+                        <ColumnDefinition Width="{x:Bind ViewModel.LeftWidth, Mode=OneWay}" />
+                    </Grid.ColumnDefinitions>
+                    <Border Background="{StaticResource BrandGreenBrush}" />
+                </Grid>
+                <!-- Folder: there's no total to measure against, so the bar just moves. -->
+                <ProgressBar
+                    Height="10"
+                    Background="{ThemeResource BarTrackBrush}"
+                    CornerRadius="5"
+                    IsIndeterminate="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.IsFolderScan, Mode=OneWay}">
+                    <ProgressBar.Resources>
+                        <x:Double x:Key="ProgressBarTrackHeight">10</x:Double>
+                    </ProgressBar.Resources>
+                </ProgressBar>
+                <Grid>
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}" />
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind ViewModel.ElapsedText, Mode=OneWay}" />
+                </Grid>
+            </StackPanel>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource TileStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TileLabelStyle}" Text="Files counted" />
+                        <TextBlock Style="{StaticResource TileValueStyle}" Text="{x:Bind ViewModel.FilesText, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource TileStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TileLabelStyle}" Text="Folders" />
+                        <TextBlock Style="{StaticResource TileValueStyle}" Text="{x:Bind ViewModel.FoldersText, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource TileStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TileLabelStyle}" Text="Size found" />
+                        <TextBlock Style="{StaticResource TileValueStyle}" Text="{x:Bind ViewModel.SizeText, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="3" Style="{StaticResource TileStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TileLabelStyle}" Text="Labeled so far" />
+                        <TextBlock Style="{StaticResource TileValueStyle}" Text="{x:Bind ViewModel.LabeledText, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- The folder being read right now. -->
+            <Border
+                Padding="14,12"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.CurrentPath, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+            </Border>
+
+            <InfoBar
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                Message="{x:Bind ViewModel.ErrorText, Mode=OneWay}"
+                Severity="Error" />
+
+            <StackPanel Spacing="10">
+                <TextBlock
+                    FontSize="15"
+                    FontWeight="SemiBold"
+                    Text="Biggest so far" />
+                <Border
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Biggest}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:BiggestRowViewModel">
+                                <Grid
+                                    Padding="18,12"
+                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="70" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Text="{x:Bind Path, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTipService.ToolTip="{x:Bind Path, Mode=OneWay}" />
+                                    <Grid
+                                        Grid.Column="1"
+                                        Height="6"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource BarTrackBrush}"
+                                        CornerRadius="3">
+                                        <Border
+                                            Width="{x:Bind BarWidth, Mode=OneWay}"
+                                            HorizontalAlignment="Left"
+                                            Background="{StaticResource BrandGreenBrush}" />
+                                    </Grid>
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind SizeText, Mode=OneWay}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

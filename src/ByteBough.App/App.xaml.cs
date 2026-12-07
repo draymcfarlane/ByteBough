@@ -2,9 +2,11 @@ using ByteBough.App.Services;
 using ByteBough.App.ViewModels;
 using ByteBough.Core.Apps;
 using ByteBough.Core.Drives;
+using ByteBough.Core.Scanning;
 using ByteBough.Windows.Apps;
 using ByteBough.Windows.Drives;
 using ByteBough.Windows.Folders;
+using ByteBough.Windows.Scanning;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 
@@ -48,9 +50,12 @@ public partial class App : Application
         services.AddSingleton<IDriveProvider, DriveProvider>();
         services.AddSingleton<IInstalledAppsProvider, RegistryInstalledAppsProvider>();
         services.AddSingleton<KnownFoldersProvider>();
+        services.AddSingleton<IFileSystemScanner, StandardScanner>();
+        services.AddSingleton<ScanService>();
 
         // Transient: a fresh view model each time a screen opens.
         services.AddTransient<HomeViewModel>();
+        services.AddTransient<ScanningViewModel>();
 
         return services.BuildServiceProvider();
     }
