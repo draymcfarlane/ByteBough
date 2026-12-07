@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything that calls Windows APIs: scanners, installed apps, drives, Recycle Bin. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>ByteBough.Windows</RootNamespace>
+    <!-- [LibraryImport] and the directory-buffer parsing use pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ByteBough.Core\ByteBough.Core.csproj" />
+  </ItemGroup>
+
+</Project>
