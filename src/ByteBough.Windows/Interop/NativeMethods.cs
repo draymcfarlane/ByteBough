@@ -59,4 +59,32 @@ internal static partial class NativeMethods
     /// <summary>Asks Windows where a known folder (Downloads, AppData...) really is, even if the user moved it.</summary>
     [LibraryImport("shell32.dll")]
     internal static unsafe partial int SHGetKnownFolderPath(Guid* folderId, uint flags, IntPtr token, out IntPtr path);
+
+    // --- Clean-up: volumes, and the Windows shell's file operations ---
+
+    internal const uint CLSCTX_ALL = 0x17;
+
+    /// <summary>Makes a COM object: here the shell's FileOperation, what File Explorer uses to delete things.</summary>
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoCreateInstance(in Guid classId, IntPtr outer, uint context, in Guid interfaceId,
+        out IFileOperation? operation);
+
+    /// <summary>A shell item for a path, which IFileOperation works on.</summary>
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int SHCreateItemFromParsingName(string path, IntPtr bindContext, in Guid interfaceId,
+        out IShellItem? item);
+
+    /// <summary>The mount point a path lives on: "C:\" for C:\Users\you.</summary>
+    [LibraryImport("kernel32.dll", EntryPoint = "GetVolumePathNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool GetVolumePathName(string fileName, char* volumePathName, uint bufferLength);
+
+    /// <summary>The volume behind a mount point, "\\?\Volume{guid}\". Fails for subst and network drives.</summary>
+    [LibraryImport("kernel32.dll", EntryPoint = "GetVolumeNameForVolumeMountPointW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool GetVolumeNameForVolumeMountPoint(string mountPoint, char* volumeName, uint bufferLength);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetDiskFreeSpaceEx(string directory, out ulong freeBytesForUser, out ulong totalBytes, out ulong totalFreeBytes);
 }

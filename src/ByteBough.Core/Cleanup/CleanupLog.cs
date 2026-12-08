@@ -49,6 +49,19 @@ public sealed class CleanupLog(string appDataFolder)
         }
     }
 
+    /// <summary>
+    /// Throws (IOException or UnauthorizedAccessException) when entries couldn't be appended. Executors call it
+    /// before touching anything, so no clean-up runs without its log.
+    /// </summary>
+    public void CheckWritable()
+    {
+        lock (_gate)
+        {
+            Directory.CreateDirectory(appDataFolder);
+            using var stream = new FileStream(FilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        }
+    }
+
     /// <summary>Every entry, oldest first. A damaged line (a crash mid-write, a hand edit) is skipped, not an error.</summary>
     public IReadOnlyList<CleanupLogEntry> ReadAll()
     {

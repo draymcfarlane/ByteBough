@@ -56,6 +56,20 @@ public class CleanupLogTests
     }
 
     [Fact]
+    public void Log_check_fails_when_the_log_cant_be_written()
+    {
+        using var temp = new TempFolder();
+        var notAFolder = temp.Sub("a-file");
+        File.WriteAllText(notAFolder, "");
+
+        Assert.ThrowsAny<IOException>(() => new CleanupLog(notAFolder).CheckWritable());
+
+        var fine = new CleanupLog(temp.Sub("ByteBough"));
+        fine.CheckWritable();
+        Assert.Empty(fine.ReadAll());
+    }
+
+    [Fact]
     public void Log_entry_for_an_outcome()
     {
         var item = new CleanupItem("a.zip", [], 100);

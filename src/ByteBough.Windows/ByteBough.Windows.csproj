@@ -12,4 +12,9 @@
     <ProjectReference Include="..\ByteBough.Core\ByteBough.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The Recycle Bin guard (FileOperationSink) and the pre-check rules are tested directly. -->
+    <InternalsVisibleTo Include="ByteBough.Windows.Tests" />
+  </ItemGroup>
+
 </Project>
