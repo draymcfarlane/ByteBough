@@ -70,7 +70,7 @@ public sealed partial class DuplicateFinder(IFileContents contents, KnownFolders
             if (node.Kind == NodeKind.File)
             {
                 // A second hard link has SizeOnDisk 0 (the scan counts the file once), so it never gets here.
-                if (node.Label.Kind == LabelKind.YourFiles && node.SizeOnDisk >= MinimumSize && !CloudFiles.IsOnlineOnly(node))
+                if (SuggestionNodes.IsYourFile(node) && node.SizeOnDisk >= MinimumSize && !CloudFiles.IsOnlineOnly(node))
                 {
                     yield return node;
                 }

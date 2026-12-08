@@ -5,12 +5,53 @@ namespace ByteBough.Core.Tests.Labels;
 public class RuleSetTests
 {
     [Fact]
-    public void Built_in_rules_load_at_version_1()
+    public void Built_in_rules_load_at_version_2()
     {
         var rules = RuleSet.LoadBuiltIn();
 
-        Assert.Equal(1, rules.Version);
+        Assert.Equal(2, rules.Version);
         Assert.NotEmpty(rules.Rules);
+    }
+
+    [Fact]
+    public void Rules_v2_have_a_name_for_every_cache_rule()
+    {
+        var safe = RuleSet.LoadBuiltIn().Rules.Where(r => r.Kind is LabelKind.Cache or LabelKind.Temp).ToList();
+
+        Assert.NotEmpty(safe);
+        Assert.All(safe, rule => Assert.False(string.IsNullOrWhiteSpace(rule.Name), rule.Id));
+        Assert.Equal("npm cache", safe.Single(r => r.Id == "npm-cache").Name);
+        Assert.Equal("Windows temp files", safe.Single(r => r.Id == "temp").Name);
+        Assert.Equal("Close Chrome first. Signed-in sites stay signed in", safe.Single(r => r.Id == "chrome-cache").Note);
+        Assert.Null(safe.Single(r => r.Id == "npm-cache").Note);
+    }
+
+    [Fact]
+    public void Cache_rule_without_a_name_throws_naming_the_rule()
+    {
+        var e = Assert.Throws<InvalidDataException>(() => RuleSet.Parse("""
+            { "version": 2, "rules": [
+              { "id": "npm", "kind": "Cache", "pattern": "{LocalAppData}\\npm-cache", "chip": "Cache · safe", "reason": "Rebuilds itself." }
+            ] }
+            """));
+
+        Assert.Contains("'npm'", e.Message);
+        Assert.Contains("\"name\"", e.Message);
+    }
+
+    [Theory]
+    [InlineData("Duplicate")]
+    [InlineData("LikelyVersion")]
+    [InlineData("OldDownload")]
+    public void Suggestion_kinds_cant_come_from_rules(string kind)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => RuleSet.Parse($$"""
+            { "version": 2, "rules": [
+              { "id": "x", "kind": "{{kind}}", "pattern": "{LocalAppData}\\x", "chip": "X", "reason": "X." }
+            ] }
+            """));
+
+        Assert.Contains("unknown kind", e.Message);
     }
 
     [Fact]
@@ -32,12 +73,14 @@ public class RuleSetTests
     {
         var rules = RuleSet.Parse("""
             { "version": 3, "rules": [
-              { "id": "npm", "kind": "Cache", "pattern": "{LocalAppData}\\npm-cache", "chip": "Cache · safe", "reason": "Rebuilds itself." }
+              { "id": "npm", "kind": "Cache", "pattern": "{LocalAppData}\\npm-cache", "chip": "Cache · safe", "reason": "Rebuilds itself.",
+                "name": "npm cache", "note": "Close your editor first" }
             ] }
             """);
 
         Assert.Equal(3, rules.Version);
-        Assert.Equal(new PathRule("npm", LabelKind.Cache, @"{LocalAppData}\npm-cache", "Cache · safe", "Rebuilds itself."), Assert.Single(rules.Rules));
+        Assert.Equal(new PathRule("npm", LabelKind.Cache, @"{LocalAppData}\npm-cache", "Cache · safe", "Rebuilds itself.",
+            "npm cache", "Close your editor first"), Assert.Single(rules.Rules));
     }
 
     [Fact]

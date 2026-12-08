@@ -45,7 +45,7 @@ public static partial class OldDownloadsFinder
             {
                 installers.Add(item);
             }
-            else if (DateOf(item, lastAccessTracked) < cutoff)
+            else if (SuggestionNodes.NewestDate(item, lastAccessTracked) < cutoff)
             {
                 otherOld.Add(item);
             }
@@ -88,42 +88,6 @@ public static partial class OldDownloadsFinder
 
     private static string FirstWord(string appName) =>
         appName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
-
-    /// <summary>A file's date, or for a folder the newest date of any file inside it (its own date if it has none).</summary>
-    private static DateTime DateOf(ScanNode item, bool lastAccessTracked)
-    {
-        if (!item.IsFolder)
-        {
-            return FileDate(item, lastAccessTracked);
-        }
-
-        // A folder's own last-opened date changes whenever something lists it, the scan included,
-        // so only the files inside say when it was last used.
-        DateTime? newest = null;
-        var stack = new Stack<ScanNode>();
-        stack.Push(item);
-        while (stack.Count > 0)
-        {
-            foreach (var child in stack.Pop().Children)
-            {
-                if (child.IsFolder)
-                {
-                    stack.Push(child);
-                }
-                else if (child.Kind == NodeKind.File)
-                {
-                    var date = FileDate(child, lastAccessTracked);
-                    newest = newest is null || date > newest ? date : newest;
-                }
-            }
-        }
-
-        return newest ?? item.LastWriteUtc;
-    }
-
-    // Changing a file counts as using it, so a file opened long ago but changed recently isn't old.
-    private static DateTime FileDate(ScanNode file, bool lastAccessTracked) =>
-        lastAccessTracked && file.LastAccessUtc > file.LastWriteUtc ? file.LastAccessUtc : file.LastWriteUtc;
 
     private static ScanNode? FindFolder(ScanNode root, string path)
     {

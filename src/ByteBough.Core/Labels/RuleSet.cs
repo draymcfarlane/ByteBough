@@ -90,7 +90,7 @@ public sealed partial class RuleSet
 
         var kindText = Require("kind");
         if (!Enum.TryParse<LabelKind>(kindText, ignoreCase: false, out var kind) || !Enum.IsDefined(kind)
-            || kind is LabelKind.Drive or LabelKind.Unknown)
+            || kind is LabelKind.Drive or LabelKind.Unknown or LabelKind.Duplicate or LabelKind.LikelyVersion or LabelKind.OldDownload)
         {
             throw new InvalidDataException($"{name} has an unknown kind \"{kindText}\".");
         }
@@ -104,7 +104,12 @@ public sealed partial class RuleSet
             }
         }
 
-        return new PathRule(id, kind, pattern, Require("chip"), Require("reason"));
+        var chip = Require("chip");
+        var reason = Require("reason");
+
+        // Suggestions lists caches and temp files by name.
+        var ruleName = kind is LabelKind.Cache or LabelKind.Temp ? Require("name") : GetString(element, "name");
+        return new PathRule(id, kind, pattern, chip, reason, ruleName, GetString(element, "note"));
     }
 
     private static string? GetString(JsonElement element, string property) =>

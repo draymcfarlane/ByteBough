@@ -471,7 +471,7 @@ public sealed class LabelEngine : ILabeler
                 return null;
             }
 
-            return new ResolvedRule(segments, new Label(rule.Kind, rule.Chip, rule.Reason, Selectable: rule.Kind != LabelKind.System));
+            return new ResolvedRule(segments, new Label(rule.Kind, rule.Chip, rule.Reason, Selectable: rule.Kind != LabelKind.System, Rule: rule));
         }
 
         public bool Matches(string[] pathSegments)

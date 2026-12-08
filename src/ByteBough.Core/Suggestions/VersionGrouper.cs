@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using ByteBough.Core.Labels;
 using ByteBough.Core.Scanning;
 
 namespace ByteBough.Core.Suggestions;
@@ -41,7 +40,7 @@ public static partial class VersionGrouper
                 {
                     stack.Push(child);
                 }
-                else if (child.Kind == NodeKind.File && child.Label.Kind == LabelKind.YourFiles && !CloudFiles.IsOnlineOnly(child))
+                else if (child.Kind == NodeKind.File && SuggestionNodes.IsYourFile(child) && !CloudFiles.IsOnlineOnly(child))
                 {
                     files.Add(child);
                 }

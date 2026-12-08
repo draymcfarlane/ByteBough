@@ -29,4 +29,13 @@ public enum LabelKind
 
     /// <summary>No rule recognizes it.</summary>
     Unknown,
+
+    /// <summary>Your file, with the same contents as one that's kept. Set by Suggestions.</summary>
+    Duplicate,
+
+    /// <summary>Your file, which looks like an older version of a newer one beside it. Set by Suggestions.</summary>
+    LikelyVersion,
+
+    /// <summary>Your file in Downloads, unused for over a year or an installer for an app you have. Set by Suggestions.</summary>
+    OldDownload,
 }
