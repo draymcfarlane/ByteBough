@@ -178,7 +178,7 @@
                                                             <TextBlock
                                                                 Grid.Column="1"
                                                                 FontSize="12"
-                                                                Foreground="{StaticResource WarningAmberBrush}"
+                                                                Foreground="{ThemeResource WarningAmberBrush}"
                                                                 Text="{x:Bind ResultText}"
                                                                 Visibility="{x:Bind HasResult}" />
                                                             <TextBlock

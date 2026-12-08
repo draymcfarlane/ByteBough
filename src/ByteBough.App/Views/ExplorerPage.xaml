@@ -193,7 +193,7 @@
                                 <Border
                                     Width="{x:Bind ShareWidth, Mode=OneWay}"
                                     HorizontalAlignment="Left"
-                                    Background="{StaticResource BrandGreenBrush}" />
+                                    Background="{ThemeResource BrandGreenBrush}" />
                             </Grid>
                         </Grid>
                     </DataTemplate>

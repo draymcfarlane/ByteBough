@@ -71,7 +71,7 @@
                                             <ColumnDefinition Width="{x:Bind UsedWidth}" />
                                             <ColumnDefinition Width="{x:Bind FreeWidth}" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Background="{x:Bind local:HomePage.BarBrush(IsNearlyFull)}" />
+                                        <Border Style="{x:Bind local:HomePage.BarStyle(IsNearlyFull)}" />
                                     </Grid>
 
                                     <Grid>

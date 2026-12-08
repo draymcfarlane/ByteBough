@@ -2,6 +2,7 @@ using ByteBough.App.ViewModels;
 using LiveChartsCore.Kernel;
 using LiveChartsCore.Kernel.Sketches;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -19,6 +20,10 @@ public sealed partial class ExplorerPage : Page
             Tree.ScrollIntoView(row);
         };
         Donut.DataPointerDown += Donut_DataPointerDown;
+
+        // The donut's colours are drawn, not themed resources, so tell it which theme to draw in.
+        Loaded += (_, _) => ViewModel.Pie.SetTheme(ActualTheme != ElementTheme.Light);
+        ActualThemeChanged += (_, _) => ViewModel.Pie.SetTheme(ActualTheme != ElementTheme.Light);
     }
 
     public ExplorerViewModel ViewModel { get; }

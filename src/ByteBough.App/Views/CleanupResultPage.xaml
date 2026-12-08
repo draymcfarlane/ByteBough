@@ -6,11 +6,6 @@
     xmlns:vm="using:ByteBough.App.ViewModels">
 
     <!-- Design 6. -->
-    <Page.Resources>
-        <SolidColorBrush x:Key="ResultIconBackBrush" Color="#23302A" />
-        <SolidColorBrush x:Key="ResultWarnBackBrush" Color="#3A3020" />
-        <SolidColorBrush x:Key="UsedSpaceBrush" Color="#8A919B" />
-    </Page.Resources>
 
     <ScrollViewer>
         <!-- A centred column up to 760 wide: the middle star column takes nearly all the room until its MaxWidth. -->
@@ -30,23 +25,23 @@
                         <Border
                             Width="52"
                             Height="52"
-                            Background="{StaticResource ResultIconBackBrush}"
+                            Background="{ThemeResource ResultIconBackBrush}"
                             CornerRadius="26"
                             Visibility="{x:Bind ViewModel.IsSuccess, Mode=OneWay}">
                             <FontIcon
                                 FontSize="22"
-                                Foreground="{StaticResource BrandGreenBrush}"
+                                Foreground="{ThemeResource BrandGreenBrush}"
                                 Glyph="&#xE73E;" />
                         </Border>
                         <Border
                             Width="52"
                             Height="52"
-                            Background="{StaticResource ResultWarnBackBrush}"
+                            Background="{ThemeResource ResultWarnBackBrush}"
                             CornerRadius="26"
                             Visibility="{x:Bind ViewModel.IsNotSuccess, Mode=OneWay}">
                             <FontIcon
                                 FontSize="22"
-                                Foreground="{StaticResource WarningAmberBrush}"
+                                Foreground="{ThemeResource WarningAmberBrush}"
                                 Glyph="&#xE7BA;" />
                         </Border>
                     </Grid>
@@ -84,7 +79,7 @@
                                 HorizontalAlignment="Right"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                                <Run Text="{x:Bind ViewModel.FreeBeforeText, Mode=OneWay}" /><Run FontWeight="SemiBold" Foreground="{StaticResource BrandGreenBrush}" Text="{x:Bind ViewModel.FreeAfterText, Mode=OneWay}" />
+                                <Run Text="{x:Bind ViewModel.FreeBeforeText, Mode=OneWay}" /><Run FontWeight="SemiBold" Foreground="{ThemeResource BrandGreenBrush}" Text="{x:Bind ViewModel.FreeAfterText, Mode=OneWay}" />
                             </TextBlock>
                         </Grid>
                         <Grid
@@ -96,8 +91,8 @@
                                 <ColumnDefinition Width="{x:Bind ViewModel.FreedWidth, Mode=OneWay}" />
                                 <ColumnDefinition Width="{x:Bind ViewModel.FreeWidth, Mode=OneWay}" />
                             </Grid.ColumnDefinitions>
-                            <Border Background="{StaticResource UsedSpaceBrush}" />
-                            <Border Grid.Column="1" Background="{StaticResource BrandGreenBrush}" />
+                            <Border Background="{ThemeResource UsedSpaceBrush}" />
+                            <Border Grid.Column="1" Background="{ThemeResource BrandGreenBrush}" />
                         </Grid>
                         <TextBlock
                             FontSize="12"
@@ -136,12 +131,12 @@
                                             Grid.Column="1"
                                             Padding="8,2"
                                             VerticalAlignment="Center"
-                                            Background="{x:Bind local:CleanupLook.ChipBack(Tone)}"
+                                            Style="{x:Bind local:CleanupLook.ChipStyle(Tone)}"
                                             CornerRadius="4">
                                             <TextBlock
                                                 FontSize="12"
                                                 FontWeight="Medium"
-                                                Foreground="{x:Bind local:CleanupLook.ChipFore(Tone)}"
+                                                Style="{x:Bind local:CleanupLook.ChipTextStyle(Tone)}"
                                                 Text="{x:Bind Chip}" />
                                         </Border>
                                         <TextBlock

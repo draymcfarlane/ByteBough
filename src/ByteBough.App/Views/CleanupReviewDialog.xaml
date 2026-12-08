@@ -10,8 +10,6 @@
          buttons so they sit in the designs' order (Cancel, then Continue). -->
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">700</x:Double>
-        <SolidColorBrush x:Key="ProblemBackgroundBrush" Color="#33F5B95F" />
-        <SolidColorBrush x:Key="ProblemBorderBrush" Color="#66F5B95F" />
     </ContentDialog.Resources>
 
     <Grid>
@@ -59,8 +57,7 @@
                                         <TextBlock
                                             Grid.Column="1"
                                             VerticalAlignment="Center"
-                                            FontWeight="{x:Bind local:CleanupLook.SizeWeight(HasProblem), Mode=OneWay}"
-                                            Foreground="{x:Bind local:CleanupLook.SizeBrush(HasProblem), Mode=OneWay}"
+                                            Style="{x:Bind local:CleanupLook.SizeStyle(HasProblem), Mode=OneWay}"
                                             Text="{x:Bind SizeText}" />
                                     </Grid>
                                 </DataTemplate>
@@ -114,8 +111,8 @@
                     <DataTemplate x:DataType="vm:CleanupProblemViewModel">
                         <Grid
                             Padding="14,10"
-                            Background="{StaticResource ProblemBackgroundBrush}"
-                            BorderBrush="{StaticResource ProblemBorderBrush}"
+                            Background="{ThemeResource ProblemBackgroundBrush}"
+                            BorderBrush="{ThemeResource ProblemBorderBrush}"
                             BorderThickness="1"
                             ColumnSpacing="14"
                             CornerRadius="6">
@@ -125,7 +122,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock
                                 VerticalAlignment="Center"
-                                Foreground="{StaticResource WarningAmberBrush}"
+                                Foreground="{ThemeResource WarningAmberBrush}"
                                 Text="{x:Bind Text}"
                                 TextWrapping="Wrap" />
                             <Button

@@ -287,6 +287,64 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+
+            <Border
+                Padding="20,18"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="Appearance" />
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind ViewModel.Updates.ProductVersionText}" />
+                    </StackPanel>
+
+                    <!-- The theme: one of three, like radio buttons. System follows Windows. -->
+                    <Border
+                        Grid.Column="1"
+                        Padding="3"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource SwitchTrackBrush}"
+                        BorderBrush="{ThemeResource SwitchTrackBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel
+                            AutomationProperties.Name="Theme"
+                            Orientation="Horizontal"
+                            Spacing="2">
+                            <ToggleButton
+                                Command="{x:Bind ViewModel.ChooseThemeCommand}"
+                                CommandParameter="System"
+                                Content="System"
+                                IsChecked="{x:Bind ViewModel.IsThemeSystem, Mode=OneWay}"
+                                Style="{StaticResource ThemeSwitchButtonStyle}" />
+                            <ToggleButton
+                                Command="{x:Bind ViewModel.ChooseThemeCommand}"
+                                CommandParameter="Dark"
+                                Content="Dark"
+                                IsChecked="{x:Bind ViewModel.IsThemeDark, Mode=OneWay}"
+                                Style="{StaticResource ThemeSwitchButtonStyle}" />
+                            <ToggleButton
+                                Command="{x:Bind ViewModel.ChooseThemeCommand}"
+                                CommandParameter="Light"
+                                Content="Light"
+                                IsChecked="{x:Bind ViewModel.IsThemeLight, Mode=OneWay}"
+                                Style="{StaticResource ThemeSwitchButtonStyle}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

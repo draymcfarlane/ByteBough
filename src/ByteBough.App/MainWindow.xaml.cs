@@ -17,11 +17,15 @@ public sealed partial class MainWindow : Window
 
     private readonly NavigationService _navigation;
 
-    public MainWindow(NavigationService navigation, UpdateViewModel updates)
+    public MainWindow(NavigationService navigation, UpdateViewModel updates, ThemeService theme)
     {
         Updates = updates;
         InitializeComponent();
         _navigation = navigation;
+
+        // Light, dark or Windows' choice (Settings). The caption buttons are drawn by Windows, so recolor them too.
+        var root = (FrameworkElement)Content;
+        theme.Attach(root);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -29,7 +33,8 @@ public sealed partial class MainWindow : Window
         // The TitleBar above holds only the icon and the name, so it is Windows' standard 32 px tall. The minimize,
         // maximize and close buttons must be the same height, or they hang down over the page ("Tall" is 48 px).
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
-        StyleCaptionButtons(AppWindow.TitleBar);
+        StyleCaptionButtons(AppWindow.TitleBar, root.ActualTheme != ElementTheme.Light);
+        root.ActualThemeChanged += (_, _) => StyleCaptionButtons(AppWindow.TitleBar, root.ActualTheme != ElementTheme.Light);
 
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale)));
@@ -41,19 +46,32 @@ public sealed partial class MainWindow : Window
         Updates.Start(DispatcherQueue);
     }
 
-    // Windows draws the minimize, maximize and close buttons itself, and its defaults darken them on hover.
-    // Match ByteBough's dark theme instead: see-through at rest, the faint light wash WinUI uses for hover
-    // and press, dimmed glyphs while the window isn't active. (Close still turns red on hover; Windows does that.)
-    private static void StyleCaptionButtons(AppWindowTitleBar bar)
+    // Windows draws the minimize, maximize and close buttons itself, and its defaults don't match the theme.
+    // Match ByteBough's instead: see-through at rest, the faint wash WinUI uses for hover and press (light on
+    // dark, black on light), dimmed glyphs while the window isn't active. (Close still turns red on hover;
+    // Windows does that.)
+    private static void StyleCaptionButtons(AppWindowTitleBar bar, bool dark)
     {
         bar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
         bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
-        bar.ButtonHoverBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x0F, 0xFF, 0xFF, 0xFF);
-        bar.ButtonPressedBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x0A, 0xFF, 0xFF, 0xFF);
-        bar.ButtonForegroundColor = Microsoft.UI.Colors.White;
-        bar.ButtonHoverForegroundColor = Microsoft.UI.Colors.White;
-        bar.ButtonPressedForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xC8, 0xC8, 0xC8);
-        bar.ButtonInactiveForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x71, 0x71, 0x71);
+        if (dark)
+        {
+            bar.ButtonHoverBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x0F, 0xFF, 0xFF, 0xFF);
+            bar.ButtonPressedBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x0A, 0xFF, 0xFF, 0xFF);
+            bar.ButtonForegroundColor = Microsoft.UI.Colors.White;
+            bar.ButtonHoverForegroundColor = Microsoft.UI.Colors.White;
+            bar.ButtonPressedForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xC8, 0xC8, 0xC8);
+            bar.ButtonInactiveForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x71, 0x71, 0x71);
+        }
+        else
+        {
+            bar.ButtonHoverBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x09, 0x00, 0x00, 0x00);
+            bar.ButtonPressedBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x06, 0x00, 0x00, 0x00);
+            bar.ButtonForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x1B, 0x1B, 0x1B);
+            bar.ButtonHoverForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x1B, 0x1B, 0x1B);
+            bar.ButtonPressedForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x5C, 0x5C, 0x5C);
+            bar.ButtonInactiveForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xA0, 0xA0, 0xA0);
+        }
     }
 
     /// <summary>The sidebar's "Update available" card, the update dialog and Settings all share this.</summary>
@@ -69,7 +87,9 @@ public sealed partial class MainWindow : Window
         Updates.IsDialogOpen = true;
         try
         {
-            await new UpdateDialog(Updates, startDownload) { XamlRoot = xamlRoot }.ShowAsync();
+            var dialog = new UpdateDialog(Updates, startDownload) { XamlRoot = xamlRoot };
+            ThemeService.Match(dialog);
+            await dialog.ShowAsync();
         }
         catch (COMException)
         {

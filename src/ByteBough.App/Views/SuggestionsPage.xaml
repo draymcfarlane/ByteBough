@@ -57,7 +57,7 @@
                         HorizontalAlignment="Right"
                         FontSize="28"
                         FontWeight="SemiBold"
-                        Foreground="{StaticResource BrandGreenBrush}"
+                        Foreground="{ThemeResource BrandGreenBrush}"
                         Text="{x:Bind ViewModel.CouldFreeText, Mode=OneWay}" />
                 </StackPanel>
             </Grid>
@@ -79,19 +79,7 @@
                             Command="{x:Bind ChooseCommand}"
                             Content="{x:Bind Text}"
                             CornerRadius="16"
-                            IsChecked="{x:Bind IsSelected, Mode=TwoWay}">
-                            <ToggleButton.Resources>
-                                <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#1E3A2A" />
-                                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#244632" />
-                                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#1A3325" />
-                                <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#5BD68A" />
-                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#5BD68A" />
-                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#5BD68A" />
-                                <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#2F6B47" />
-                                <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#2F6B47" />
-                                <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#2F6B47" />
-                            </ToggleButton.Resources>
-                        </ToggleButton>
+                            IsChecked="{x:Bind IsSelected, Mode=TwoWay}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

@@ -12,14 +12,15 @@ namespace ByteBough.App.ViewModels;
 
 /// <summary>
 /// Settings: Scanning (fast scan, folders never to scan), Scan results (what to save and where), Clean-up (where
-/// items go by default), Labels (folders marked as yours) and Updates.
+/// items go by default), Labels (folders marked as yours), Updates and Appearance (the theme).
 /// </summary>
 public sealed partial class SettingsViewModel(
     SettingsService settings,
     ScanResultsStore results,
     FolderLocationInfo locations,
     IFolderPicker folderPicker,
-    UpdateViewModel updates) : ObservableObject
+    UpdateViewModel updates,
+    ThemeService theme) : ObservableObject
 {
     public const string CloudWarning = "This folder syncs to the cloud, so your file and folder names would leave this PC.";
     public const string NetworkError = "ByteBough can't save results to a network folder. Pick a folder on this PC.";
@@ -95,6 +96,17 @@ public sealed partial class SettingsViewModel(
     /// <summary>The version, "Check for updates" and its status line.</summary>
     public UpdateViewModel Updates => updates;
 
+    /// <summary>Appearance: System follows Windows' light or dark mode; Dark and Light stay put. Switches at once.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsThemeSystem), nameof(IsThemeDark), nameof(IsThemeLight))]
+    public partial ThemeChoice Theme { get; set; }
+
+    public bool IsThemeSystem => Theme == ThemeChoice.System;
+
+    public bool IsThemeDark => Theme == ThemeChoice.Dark;
+
+    public bool IsThemeLight => Theme == ThemeChoice.Light;
+
     /// <summary>"Saved results use 140 MB".</summary>
     [ObservableProperty]
     public partial string SavedText { get; set; } = "";
@@ -118,6 +130,7 @@ public sealed partial class SettingsViewModel(
         DefaultFolder = current.DefaultFolder;
         DefaultDestination = current.DefaultDestination;
         SkipTooBig = current.SkipTooBigForRecycleBin;
+        Theme = current.Theme;
         NeverScan.Load();
         MineFolders.Load();
         _loading = false;
@@ -169,6 +182,27 @@ public sealed partial class SettingsViewModel(
         {
             settings.Save(settings.Current with { SkipTooBigForRecycleBin = value });
         }
+    }
+
+    partial void OnThemeChanged(ThemeChoice value)
+    {
+        if (!_loading)
+        {
+            settings.Save(settings.Current with { Theme = value });
+            theme.Apply(value);
+        }
+    }
+
+    /// <summary>Appearance's System, Dark and Light buttons. The parameter is the button's name.</summary>
+    [RelayCommand]
+    private void ChooseTheme(string choice)
+    {
+        Theme = Enum.Parse<ThemeChoice>(choice);
+
+        // A click on the button that's already on turns it off; turn it back on, as a radio button would stay.
+        OnPropertyChanged(nameof(IsThemeSystem));
+        OnPropertyChanged(nameof(IsThemeDark));
+        OnPropertyChanged(nameof(IsThemeLight));
     }
 
     /// <summary>

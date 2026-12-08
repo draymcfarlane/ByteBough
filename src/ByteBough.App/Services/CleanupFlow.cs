@@ -28,7 +28,9 @@ public sealed class CleanupFlow(
         await review.StartAsync(session, items, settings.Current);
         try
         {
-            await new CleanupReviewDialog(review) { XamlRoot = xamlRoot }.ShowAsync();
+            var dialog = new CleanupReviewDialog(review) { XamlRoot = xamlRoot };
+            ThemeService.Match(dialog);
+            await dialog.ShowAsync();
         }
         catch (COMException)
         {

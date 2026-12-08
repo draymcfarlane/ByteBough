@@ -36,7 +36,10 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var window = new MainWindow(Services.GetRequiredService<NavigationService>(), Services.GetRequiredService<UpdateViewModel>());
+        var window = new MainWindow(
+            Services.GetRequiredService<NavigationService>(),
+            Services.GetRequiredService<UpdateViewModel>(),
+            Services.GetRequiredService<ThemeService>());
         Services.GetRequiredService<WindowContext>().Window = window;
         _window = window;
         _window.Activate();
@@ -51,6 +54,7 @@ public partial class App : Application
         services.AddSingleton<NavigationService>();
         services.AddSingleton<AppState>();
         services.AddSingleton<SettingsService>();
+        services.AddSingleton<ThemeService>();
         services.AddSingleton(_ => new ScanResultsStore(SettingsService.AppDataFolder));
         services.AddSingleton<FolderLocationInfo>();
         services.AddSingleton<IFolderPicker, FolderPickerService>();

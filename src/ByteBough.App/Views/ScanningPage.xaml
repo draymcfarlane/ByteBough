@@ -58,18 +58,36 @@
                     Content="Cancel">
                     <!--
                         Lightweight styling: these keys replace the brushes the Button's own template looks up,
-                        so every state (normal, hover, pressed) gets the muted red from the design.
+                        so every state (normal, hover, pressed) gets the muted red from the design. The button's
+                        theme picks the Dark or Light set; the colours themselves are in Styles/Theme.xaml.
                     -->
                     <Button.Resources>
-                        <SolidColorBrush x:Key="ButtonBackground" Color="#3A2224" />
-                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#4A2A2D" />
-                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2E1B1D" />
-                        <SolidColorBrush x:Key="ButtonBorderBrush" Color="#5C3236" />
-                        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#7A4247" />
-                        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#5C3236" />
-                        <SolidColorBrush x:Key="ButtonForeground" Color="#F4A3A6" />
-                        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F8BFC1" />
-                        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E58C90" />
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Dark">
+                                    <StaticResource x:Key="ButtonBackground" ResourceKey="StopBackgroundDark" />
+                                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="StopBackgroundPointerOverDark" />
+                                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="StopBackgroundPressedDark" />
+                                    <StaticResource x:Key="ButtonBorderBrush" ResourceKey="StopBorderDark" />
+                                    <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="StopBorderPointerOverDark" />
+                                    <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="StopBorderDark" />
+                                    <StaticResource x:Key="ButtonForeground" ResourceKey="StopForegroundDark" />
+                                    <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="StopForegroundPointerOverDark" />
+                                    <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="StopForegroundPressedDark" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Light">
+                                    <StaticResource x:Key="ButtonBackground" ResourceKey="StopBackgroundLight" />
+                                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="StopBackgroundPointerOverLight" />
+                                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="StopBackgroundPressedLight" />
+                                    <StaticResource x:Key="ButtonBorderBrush" ResourceKey="StopBorderLight" />
+                                    <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="StopBorderPointerOverLight" />
+                                    <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="StopBorderLight" />
+                                    <StaticResource x:Key="ButtonForeground" ResourceKey="StopForegroundLight" />
+                                    <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="StopForegroundPointerOverLight" />
+                                    <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="StopForegroundPressedLight" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
                     </Button.Resources>
                 </Button>
             </Grid>
@@ -85,7 +103,7 @@
                         <ColumnDefinition Width="{x:Bind ViewModel.DoneWidth, Mode=OneWay}" />
                         <ColumnDefinition Width="{x:Bind ViewModel.LeftWidth, Mode=OneWay}" />
                     </Grid.ColumnDefinitions>
-                    <Border Background="{StaticResource BrandGreenBrush}" />
+                    <Border Background="{ThemeResource BrandGreenBrush}" />
                 </Grid>
                 <!-- Folder: there's no total to measure against, so the bar just moves. -->
                 <ProgressBar
@@ -209,7 +227,7 @@
                                         <Border
                                             Width="{x:Bind BarWidth, Mode=OneWay}"
                                             HorizontalAlignment="Left"
-                                            Background="{StaticResource BrandGreenBrush}" />
+                                            Background="{ThemeResource BrandGreenBrush}" />
                                     </Grid>
                                     <TextBlock
                                         Grid.Column="2"

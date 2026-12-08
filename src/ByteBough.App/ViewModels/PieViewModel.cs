@@ -18,11 +18,17 @@ public sealed record LegendItem(string Name, string SizeText, SolidColorBrush Co
 public sealed partial class PieViewModel : ObservableObject
 {
     // Design colors: amber, teal, blue, purple, then grey for "Other". A fifth real slice (no "Other") gets rose.
-    private static readonly string[] SliceColors = ["#F5B95F", "#4FD1C5", "#7FA7F5", "#C9A0F5", "#F49AC1"];
-    private const string OtherColor = "#6B7280";
+    // The light theme uses deeper shades of the same hues, so the slices stand out on a light page.
+    private static readonly string[] DarkSliceColors = ["#F5B95F", "#4FD1C5", "#7FA7F5", "#C9A0F5", "#F49AC1"];
+    private static readonly string[] LightSliceColors = ["#E09B2D", "#2AA79A", "#4F7FE3", "#9A68DA", "#DC6A9E"];
+    private const string DarkOtherColor = "#6B7280";
+    private const string LightOtherColor = "#9AA1AB";
     private const double InnerRadius = 52;
 
     private IReadOnlyList<PieSlice> _slices = [];
+    private ScanNode? _folder;
+    private ScanNode? _root;
+    private bool _dark = true;
 
     [ObservableProperty]
     public partial ISeries[] Series { get; set; } = [];
@@ -39,8 +45,25 @@ public sealed partial class PieViewModel : ObservableObject
 
     public ObservableCollection<LegendItem> Legend { get; } = [];
 
+    /// <summary>Redraws the donut in the dark or light colours (Explorer calls this when its theme changes).</summary>
+    public void SetTheme(bool dark)
+    {
+        if (_dark == dark)
+        {
+            return;
+        }
+
+        _dark = dark;
+        if (_folder is not null && _root is not null)
+        {
+            Show(_folder, _root);
+        }
+    }
+
     public void Show(ScanNode folder, ScanNode root)
     {
+        _folder = folder;
+        _root = root;
         CenterSize = ByteSize.Format(folder.SizeOnDisk);
         CenterPath = ReferenceEquals(folder, root)
             ? root.FullPath
@@ -54,7 +77,9 @@ public sealed partial class PieViewModel : ObservableObject
         for (int i = 0; i < _slices.Count; i++)
         {
             var slice = _slices[i];
-            var hex = slice.Node is null ? OtherColor : SliceColors[i];
+            var hex = slice.Node is null
+                ? (_dark ? DarkOtherColor : LightOtherColor)
+                : (_dark ? DarkSliceColors : LightSliceColors)[i];
             var sizeText = ByteSize.Format(slice.Size);
             series[i] = new PieSeries<double>
             {

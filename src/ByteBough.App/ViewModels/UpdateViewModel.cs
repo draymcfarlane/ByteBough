@@ -40,6 +40,9 @@ public sealed partial class UpdateViewModel(UpdateService updates, SettingsServi
 
     public string InstalledVersionText => "Version " + updates.Installed;
 
+    /// <summary>"ByteBough 1.0.0", under Settings' Appearance (design 8).</summary>
+    public string ProductVersionText => "ByteBough " + updates.Installed;
+
     /// <summary>False for a copy Setup didn't install: it gets "Open release page" instead of "Update now".</summary>
     public bool CanInstall => updates.InstallKind != InstallKind.NotInstalled;
 

@@ -26,6 +26,7 @@ public sealed class DialogService(WindowContext windowContext)
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = xamlRoot,
         };
+        ThemeService.Match(dialog);
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 }

@@ -3,8 +3,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        ByteBough accent #5BD68A. WinUI builds its accent brushes from these system colors;
-        in the dark theme buttons and selection use the "Light" shades, so those carry the brand green.
+        Every colour ByteBough sets itself lives here, with a Dark and a Light value. Pages use them through
+        {ThemeResource}, so they switch when the theme does. (A {StaticResource} would keep the first theme's value.)
+
+        ByteBough accent #5BD68A. WinUI builds its accent brushes from these system colors. In the dark theme buttons
+        and selection use the "Light" shades, so those carry the brand green; in the light theme they use the "Dark"
+        shades, deep enough for white text on an accent button and green text on a light page (4.5:1 or better).
     -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
@@ -15,26 +19,107 @@
             <Color x:Key="SystemAccentColorDark1">#3FB06B</Color>
             <Color x:Key="SystemAccentColorDark2">#2A8A52</Color>
             <Color x:Key="SystemAccentColorDark3">#1F6B3E</Color>
+
+            <!-- Brand green (bars, done) and amber (nearly full, skipped), from docs/designs -->
+            <SolidColorBrush x:Key="BrandGreenBrush" Color="#5BD68A" />
+            <SolidColorBrush x:Key="WarningAmberBrush" Color="#F5B95F" />
             <!-- Empty part of a usage bar -->
             <SolidColorBrush x:Key="BarTrackBrush" Color="#2E333A" />
+
+            <!-- Result page (design 6): the round icons' backgrounds and the used part of the drive bar -->
+            <SolidColorBrush x:Key="ResultIconBackBrush" Color="#23302A" />
+            <SolidColorBrush x:Key="ResultWarnBackBrush" Color="#3A3020" />
+            <SolidColorBrush x:Key="UsedSpaceBrush" Color="#8A919B" />
+
+            <!-- Review dialog (design 5): the box around items with a problem -->
+            <SolidColorBrush x:Key="ProblemBackgroundBrush" Color="#33F5B95F" />
+            <SolidColorBrush x:Key="ProblemBorderBrush" Color="#66F5B95F" />
+
+            <!-- Result page chips: green done, amber skipped, red failed (6-cleanup-result.html) -->
+            <SolidColorBrush x:Key="GoodChipBackBrush" Color="#23302A" />
+            <SolidColorBrush x:Key="GoodChipForeBrush" Color="#7FE0A3" />
+            <SolidColorBrush x:Key="WarningChipBackBrush" Color="#3A3020" />
+            <SolidColorBrush x:Key="WarningChipForeBrush" Color="#F5C77A" />
+            <SolidColorBrush x:Key="BadChipBackBrush" Color="#3A2224" />
+            <SolidColorBrush x:Key="BadChipForeBrush" Color="#F4A3A6" />
+
+            <!-- A checked toggle (Suggestions' filters, the theme switch): green on a green tint (4-suggestions.html) -->
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#1E3A2A" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#244632" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#1A3325" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#5BD68A" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#5BD68A" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#5BD68A" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#2F6B47" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#2F6B47" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#2F6B47" />
+
+            <!-- Appearance's three-way switch: the sunken track behind it (8-settings.html) -->
+            <SolidColorBrush x:Key="SwitchTrackBrush" Color="#121417" />
+            <SolidColorBrush x:Key="SwitchTrackBorderBrush" Color="#2E333A" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <Color x:Key="SystemAccentColor">#5BD68A</Color>
             <Color x:Key="SystemAccentColorLight1">#7BE0A2</Color>
             <Color x:Key="SystemAccentColorLight2">#9BE9BA</Color>
             <Color x:Key="SystemAccentColorLight3">#BCF2D2</Color>
-            <Color x:Key="SystemAccentColorDark1">#2E9E5B</Color>
-            <Color x:Key="SystemAccentColorDark2">#22834A</Color>
-            <Color x:Key="SystemAccentColorDark3">#17673A</Color>
+            <Color x:Key="SystemAccentColorDark1">#1E7F46</Color>
+            <Color x:Key="SystemAccentColorDark2">#197340</Color>
+            <Color x:Key="SystemAccentColorDark3">#145C33</Color>
+
+            <SolidColorBrush x:Key="BrandGreenBrush" Color="#1E7F46" />
+            <SolidColorBrush x:Key="WarningAmberBrush" Color="#9A5A00" />
             <SolidColorBrush x:Key="BarTrackBrush" Color="#E1E4E8" />
+
+            <SolidColorBrush x:Key="ResultIconBackBrush" Color="#DDF4E6" />
+            <SolidColorBrush x:Key="ResultWarnBackBrush" Color="#FBEFD5" />
+            <SolidColorBrush x:Key="UsedSpaceBrush" Color="#7A818B" />
+
+            <SolidColorBrush x:Key="ProblemBackgroundBrush" Color="#2EF5B95F" />
+            <SolidColorBrush x:Key="ProblemBorderBrush" Color="#80D9962E" />
+
+            <SolidColorBrush x:Key="GoodChipBackBrush" Color="#DDF4E6" />
+            <SolidColorBrush x:Key="GoodChipForeBrush" Color="#1E7A45" />
+            <SolidColorBrush x:Key="WarningChipBackBrush" Color="#FBEFD5" />
+            <SolidColorBrush x:Key="WarningChipForeBrush" Color="#8A5300" />
+            <SolidColorBrush x:Key="BadChipBackBrush" Color="#FCE4E4" />
+            <SolidColorBrush x:Key="BadChipForeBrush" Color="#A1262D" />
+
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#DDF4E6" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#D0EFDC" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#C4EAD3" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#1E7A45" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#1E7A45" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#1E7A45" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#9ED8B4" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#9ED8B4" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#9ED8B4" />
+
+            <SolidColorBrush x:Key="SwitchTrackBrush" Color="#ECEEF1" />
+            <SolidColorBrush x:Key="SwitchTrackBorderBrush" Color="#D5D9DE" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <!-- Colors from docs/designs -->
-    <Color x:Key="BrandGreenColor">#5BD68A</Color>
-    <Color x:Key="WarningAmberColor">#F5B95F</Color>
-    <SolidColorBrush x:Key="BrandGreenBrush" Color="{StaticResource BrandGreenColor}" />
-    <SolidColorBrush x:Key="WarningAmberBrush" Color="{StaticResource WarningAmberColor}" />
+    <!--
+        Scanning's red Stop button (design 2), one set per theme. A button's own lightweight-styling keys
+        (ButtonBackground…) can't follow the theme from here, so ScanningPage picks the Dark or Light set by name.
+    -->
+    <SolidColorBrush x:Key="StopBackgroundDark" Color="#3A2224" />
+    <SolidColorBrush x:Key="StopBackgroundPointerOverDark" Color="#4A2A2D" />
+    <SolidColorBrush x:Key="StopBackgroundPressedDark" Color="#2E1B1D" />
+    <SolidColorBrush x:Key="StopBorderDark" Color="#5C3236" />
+    <SolidColorBrush x:Key="StopBorderPointerOverDark" Color="#7A4247" />
+    <SolidColorBrush x:Key="StopForegroundDark" Color="#F4A3A6" />
+    <SolidColorBrush x:Key="StopForegroundPointerOverDark" Color="#F8BFC1" />
+    <SolidColorBrush x:Key="StopForegroundPressedDark" Color="#E58C90" />
+    <SolidColorBrush x:Key="StopBackgroundLight" Color="#FCE4E4" />
+    <SolidColorBrush x:Key="StopBackgroundPointerOverLight" Color="#F8D3D4" />
+    <SolidColorBrush x:Key="StopBackgroundPressedLight" Color="#F3C4C6" />
+    <SolidColorBrush x:Key="StopBorderLight" Color="#F0B4B7" />
+    <SolidColorBrush x:Key="StopBorderPointerOverLight" Color="#E79A9E" />
+    <SolidColorBrush x:Key="StopForegroundLight" Color="#A1262D" />
+    <SolidColorBrush x:Key="StopForegroundPointerOverLight" Color="#8E1F26" />
+    <SolidColorBrush x:Key="StopForegroundPressedLight" Color="#7A1A20" />
 
     <!-- Page heading, e.g. "What do you want to scan?" -->
     <Style x:Key="PageTitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
@@ -47,5 +132,51 @@
         <Setter Property="FontSize" Value="11" />
         <Setter Property="CharacterSpacing" Value="40" />
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <!--
+        Styles that code picks between (HomePage.BarStyle, CleanupLook). Code that looked up a brush would get the
+        app's theme, not the window's; a style's {ThemeResource} setters follow the element it's on.
+    -->
+    <Style x:Key="BarFillStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource BrandGreenBrush}" />
+    </Style>
+    <Style x:Key="BarFillWarningStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource WarningAmberBrush}" />
+    </Style>
+
+    <Style x:Key="ReviewSizeTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="ReviewProblemSizeTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource WarningAmberBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Appearance's System / Dark / Light: flat until chosen, then the checked toggle's green tint. -->
+    <Style x:Key="ThemeSwitchButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="Padding" Value="14,5" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <Style x:Key="GoodChipStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource GoodChipBackBrush}" />
+    </Style>
+    <Style x:Key="WarningChipStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource WarningChipBackBrush}" />
+    </Style>
+    <Style x:Key="BadChipStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource BadChipBackBrush}" />
+    </Style>
+    <Style x:Key="GoodChipTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource GoodChipForeBrush}" />
+    </Style>
+    <Style x:Key="WarningChipTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource WarningChipForeBrush}" />
+    </Style>
+    <Style x:Key="BadChipTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource BadChipForeBrush}" />
     </Style>
 </ResourceDictionary>
