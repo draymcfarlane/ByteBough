@@ -26,7 +26,10 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "ByteBough.ico"));
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        // The TitleBar above holds only the icon and the name, so it is Windows' standard 32 px tall. The minimize,
+        // maximize and close buttons must be the same height, or they hang down over the page ("Tall" is 48 px).
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
+        StyleCaptionButtons(AppWindow.TitleBar);
 
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale)));
@@ -36,6 +39,21 @@ public sealed partial class MainWindow : Window
 
         Updates.DialogRequested += async (_, startDownload) => await ShowUpdateDialogAsync(startDownload);
         Updates.Start(DispatcherQueue);
+    }
+
+    // Windows draws the minimize, maximize and close buttons itself, and its defaults darken them on hover.
+    // Match ByteBough's dark theme instead: see-through at rest, the faint light wash WinUI uses for hover
+    // and press, dimmed glyphs while the window isn't active. (Close still turns red on hover; Windows does that.)
+    private static void StyleCaptionButtons(AppWindowTitleBar bar)
+    {
+        bar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+        bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        bar.ButtonHoverBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x0F, 0xFF, 0xFF, 0xFF);
+        bar.ButtonPressedBackgroundColor = Microsoft.UI.ColorHelper.FromArgb(0x0A, 0xFF, 0xFF, 0xFF);
+        bar.ButtonForegroundColor = Microsoft.UI.Colors.White;
+        bar.ButtonHoverForegroundColor = Microsoft.UI.Colors.White;
+        bar.ButtonPressedForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xC8, 0xC8, 0xC8);
+        bar.ButtonInactiveForegroundColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x71, 0x71, 0x71);
     }
 
     /// <summary>The sidebar's "Update available" card, the update dialog and Settings all share this.</summary>
