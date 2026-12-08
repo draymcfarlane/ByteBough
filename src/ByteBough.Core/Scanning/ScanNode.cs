@@ -44,6 +44,9 @@ public sealed class ScanNode
     /// <summary>The item's own name; for the scan's root, the full root path ("C:\").</summary>
     public string Name { get; }
 
+    /// <summary>The file ID the reader gave (0 if it gave none, and for the scan's root).</summary>
+    internal ulong FileId { get; init; }
+
     public ScanNode? Parent { get; }
 
     public NodeKind Kind { get; }

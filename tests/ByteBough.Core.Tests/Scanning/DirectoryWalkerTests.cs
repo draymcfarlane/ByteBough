@@ -1,3 +1,4 @@
+using ByteBough.Core.Explorer;
 using ByteBough.Core.Labels;
 using ByteBough.Core.Paths;
 using ByteBough.Core.Scanning;
@@ -7,6 +8,7 @@ namespace ByteBough.Core.Tests.Scanning;
 
 public class DirectoryWalkerTests
 {
+    private const long KB = 1024;
     private const long MB = 1024 * 1024;
     private const long GB = 1024 * MB;
 
@@ -118,6 +120,30 @@ public class DirectoryWalkerTests
         var junction = Find(session.Root, @"Users\you\AppData\Local\Application Data");
         Assert.Empty(junction.Children);
         Assert.Equal(1 * MB, session.Root.SizeOnDisk);
+    }
+
+    [Fact]
+    public async Task A_bind_link_to_a_folder_above_it_is_listed_but_not_entered_and_cant_be_ticked()
+    {
+        // Seen on Windows 11: an app package's LocalCache shows AppData itself (same folder ID, no reparse point),
+        // so walking into it would count AppData twice; ticking it could clean AppData through the link.
+        var drive = new FakeDrive()
+            .File(@"Users\you\AppData\Local\big.bin", 1 * MB)
+            .File(@"Users\you\AppData\Local\Packages\App\Settings\settings.dat", 1 * KB)
+            .BindLink(@"Users\you\AppData\Local\Packages\App\LocalCache", target: @"Users\you\AppData");
+
+        var session = await ScanAsync(drive);
+
+        var link = Find(session.Root, @"Users\you\AppData\Local\Packages\App\LocalCache");
+        Assert.Empty(link.Children);
+        Assert.False(link.CouldNotRead);
+        Assert.Equal(0, session.GetProgress().UnreadableFolders);
+        Assert.Equal((2L, 8L), (session.Root.FileCount, session.Root.FolderCount));
+        Assert.Equal(1 * MB + 1 * KB, session.Root.SizeOnDisk);
+        Assert.Equal((LabelKind.System, "Linked folder", false), (link.Label.Kind, link.Label.Chip, link.Label.Selectable));
+        Assert.Contains(@"C:\Users\you\AppData", link.Label.Reason);
+        Assert.False(Selection.CanSelect(link));
+        Assert.False(Selection.CanSelect(Find(session.Root, @"Users\you\AppData\Local\Packages\App")));
     }
 
     [Fact]

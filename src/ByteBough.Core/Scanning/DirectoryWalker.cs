@@ -210,7 +210,8 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
             {
                 var entry = entries[i];
                 var child = new ScanNode(entry.Name, folder, entry.IsFolder ? NodeKind.Folder : NodeKind.File,
-                    entry.Attributes, entry.LastWriteUtc, entry.LastAccessUtc);
+                    entry.Attributes, entry.LastWriteUtc, entry.LastAccessUtc) { FileId = entry.FileId };
+                ScanNode? linkedTo = null;
 
                 if (!entry.IsFolder)
                 {
@@ -226,14 +227,15 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
                 else
                 {
                     folders++;
-                    if (ShouldEnter(entry))
+                    linkedTo = FolderAboveWithId(folder, entry.FileId);
+                    if (ShouldEnter(entry) && linkedTo is null)
                     {
                         (subfolders ??= []).Add(child);
                     }
                 }
 
                 // Labeled after its parent (which was labeled when it was found) and before its own children.
-                child.Label = _labeler.LabelFor(child);
+                child.Label = linkedTo is null ? _labeler.LabelFor(child) : LinkedFolderLabel(linkedTo);
                 if (child.Label.Kind == LabelKind.System || child.Label.Protected)
                 {
                     child.MarkAncestorsContainSystem();
@@ -261,6 +263,39 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
                 }
             }
         }
+
+        /// <summary>
+        /// The folder (this one or one above it) with the file ID <paramref name="fileId"/>, if any. A folder that
+        /// shows one of the folders it sits in is a Windows bind link: an app package's LocalCache can show AppData
+        /// itself, with AppData's ID and no reparse point. Walking into it would count that folder twice.
+        /// </summary>
+        private static ScanNode? FolderAboveWithId(ScanNode folder, ulong fileId)
+        {
+            if (fileId == 0)
+            {
+                return null; // the reader gives no IDs (FAT drives)
+            }
+
+            for (var node = folder; node is not null; node = node.Parent)
+            {
+                if (node.FileId == fileId)
+                {
+                    return node;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// A bind link is listed but never entered, and it can't be ticked, nor can any folder holding it: cleaning
+        /// it up could reach the folder it shows.
+        /// </summary>
+        private static Label LinkedFolderLabel(ScanNode shown) => new(
+            LabelKind.System,
+            "Linked folder",
+            $"Windows also shows {shown.FullPath} here. ByteBough counts it there, and leaves this link alone.",
+            Selectable: false);
 
         /// <summary>
         /// Junctions and symbolic links are listed but not entered: they point at space that's counted

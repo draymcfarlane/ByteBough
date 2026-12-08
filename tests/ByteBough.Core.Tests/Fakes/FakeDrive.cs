@@ -58,6 +58,18 @@ public sealed class FakeDrive : IDirectoryReader
         return this;
     }
 
+    /// <summary>
+    /// A Windows bind link: an ordinary-looking folder (no reparse point) that shows another folder, with that folder's
+    /// file ID. Windows 11 uses these for some app packages, such as an app's LocalCache showing AppData.
+    /// </summary>
+    public FakeDrive BindLink(string path, string target)
+    {
+        var shown = FindEntry(Full(target));
+        AddEntry(path, shown with { Name = NameOf(path) });
+        _junctionTargets[Full(path)] = Full(target);
+        return this;
+    }
+
     /// <summary>A second name for an existing file: same file ID, same size.</summary>
     public FakeDrive HardLink(string path, string sameAs)
     {
