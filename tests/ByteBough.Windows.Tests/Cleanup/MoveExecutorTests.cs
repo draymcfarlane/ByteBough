@@ -1,0 +1,430 @@
+using ByteBough.Core.Cleanup;
+using ByteBough.Core.Scanning;
+using ByteBough.Windows.Cleanup;
+using static ByteBough.Windows.Tests.Cleanup.TestTree;
+
+namespace ByteBough.Windows.Tests.Cleanup;
+
+// Every move here stays inside %TEMP%\ByteBough.Tests. A fake IVolumeInfo makes the "Moved" folder look like
+// another drive, so the copy path runs on one disk. Real_second_drive_move is the one real cross-drive test (CI).
+public class MoveExecutorTests
+{
+    private static readonly CleanupLock TestsOnly = CleanupLock.Development(@"C:\nowhere", Path.GetTempPath());
+
+    private static Task<IReadOnlyList<ItemOutcome>> RunAsync(CleanupPlan plan, CleanupLog log, IVolumeInfo? volumes = null,
+        CleanupLock? cleanupLock = null, IProgress<CleanupProgress>? progress = null, CancellationTokenSource? cancel = null) =>
+        new MoveExecutor(volumes ?? new VolumeInfo(), cleanupLock ?? TestsOnly, log)
+            .RunAsync(plan, progress ?? new Progress<CleanupProgress>(), cancel?.Token ?? TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+    private static CleanupPlan MovePlan(ScanNode root, string folder, params string[] relativePaths) =>
+        Plan(root, relativePaths) with { Destination = CleanupDestination.Folder, Folder = folder };
+
+    [Fact]
+    public async Task Same_drive_move_is_a_rename()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var file = temp.File($"{name}.txt", 10);
+        temp.File($@"{name}-folder\inside.txt", 20);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+
+        IReadOnlyList<ItemOutcome> outcomes;
+        // Open so others may rename it but not read it: a rename works, a copy would fail.
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Delete))
+        {
+            outcomes = await RunAsync(MovePlan(root, moved, $"{name}.txt", $"{name}-folder"), new CleanupLog(logs.Root));
+        }
+
+        Assert.Equal([OutcomeKind.Moved, OutcomeKind.Moved], outcomes.Select(o => o.Kind));
+        Assert.Equal([Path.Combine(moved, $"{name}.txt"), Path.Combine(moved, $"{name}-folder")], outcomes.Select(o => o.NewPath));
+        Assert.False(File.Exists(file));
+        Assert.False(Directory.Exists(temp.PathOf($"{name}-folder")));
+        Assert.Equal(10, new FileInfo(Path.Combine(moved, $"{name}.txt")).Length);
+        Assert.Equal(20, new FileInfo(Path.Combine(moved, $"{name}-folder", "inside.txt")).Length);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Name_clash_gets_a_number_and_nothing_is_overwritten(bool otherDrive)
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        temp.File($"{name}.txt", 10);
+        temp.File($@"{name}-folder\inside.txt", 20);
+        var moved = temp.Folder("Moved");
+        temp.File($@"Moved\{name}.txt", 3);
+        temp.File($@"Moved\{name} (2).txt", 4);
+        temp.File($@"Moved\{name}-folder\other.txt", 5);
+        var root = await ScanAsync(temp.Root);
+
+        var outcomes = await RunAsync(MovePlan(root, moved, $"{name}.txt", $"{name}-folder"), new CleanupLog(logs.Root),
+            otherDrive ? new OtherDrive(long.MaxValue, moved) : null);
+
+        Assert.Equal([OutcomeKind.Moved, OutcomeKind.Moved], outcomes.Select(o => o.Kind));
+        Assert.Equal([Path.Combine(moved, $"{name} (3).txt"), Path.Combine(moved, $"{name}-folder (2)")], outcomes.Select(o => o.NewPath));
+        Assert.Equal(3, new FileInfo(Path.Combine(moved, $"{name}.txt")).Length);
+        Assert.Equal(4, new FileInfo(Path.Combine(moved, $"{name} (2).txt")).Length);
+        Assert.Equal(10, new FileInfo(Path.Combine(moved, $"{name} (3).txt")).Length);
+        Assert.Equal(["other.txt"], Directory.GetFiles(Path.Combine(moved, $"{name}-folder")).Select(Path.GetFileName));
+        Assert.Equal(20, new FileInfo(Path.Combine(moved, $"{name}-folder (2)", "inside.txt")).Length);
+    }
+
+    [Fact]
+    public async Task Cross_drive_move_copies_then_removes_originals()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var file = temp.File($"{name}.txt", 10);
+        var folder = temp.Folder($"{name}-folder");
+        temp.File($@"{name}-folder\inside.txt", 20);
+        temp.File($@"{name}-folder\sub\deeper.txt", 30);
+        temp.Folder($@"{name}-folder\empty");
+        var written = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        File.SetCreationTimeUtc(file, written.AddDays(-1));
+        File.SetLastWriteTimeUtc(file, written);
+        Directory.SetLastWriteTimeUtc(folder, written);
+        File.SetAttributes(file, FileAttributes.ReadOnly | FileAttributes.Archive);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+
+        var outcomes = await RunAsync(MovePlan(root, moved, $"{name}.txt", $"{name}-folder"), new CleanupLog(logs.Root),
+            new OtherDrive(long.MaxValue, moved));
+
+        var copy = Path.Combine(moved, $"{name}.txt");
+        var folderCopy = Path.Combine(moved, $"{name}-folder");
+        try
+        {
+            Assert.Equal([OutcomeKind.Moved, OutcomeKind.Moved], outcomes.Select(o => o.Kind));
+            Assert.Equal([copy, folderCopy], outcomes.Select(o => o.NewPath));
+            Assert.False(File.Exists(file));
+            Assert.False(Directory.Exists(folder));
+            Assert.Equal(10, new FileInfo(copy).Length);
+            Assert.Equal(20, new FileInfo(Path.Combine(folderCopy, "inside.txt")).Length);
+            Assert.Equal(30, new FileInfo(Path.Combine(folderCopy, "sub", "deeper.txt")).Length);
+            Assert.True(Directory.Exists(Path.Combine(folderCopy, "empty")));
+            Assert.Equal(written.AddDays(-1), File.GetCreationTimeUtc(copy));
+            Assert.Equal(written, File.GetLastWriteTimeUtc(copy));
+            Assert.Equal(written, Directory.GetLastWriteTimeUtc(folderCopy));
+            Assert.Equal(FileAttributes.ReadOnly | FileAttributes.Archive, File.GetAttributes(copy));
+        }
+        finally
+        {
+            if (File.Exists(copy))
+            {
+                File.SetAttributes(copy, FileAttributes.Normal);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task If_one_copy_fails_no_original_is_removed()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var first = temp.File($"{name}-a.txt", 10);
+        var locked = temp.File($@"{name}-folder\locked.txt", 20);
+        var fine = temp.File($@"{name}-folder\fine.txt", 5);
+        var last = temp.File($"{name}-c.txt", 10);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+
+        IReadOnlyList<ItemOutcome> outcomes;
+        using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            outcomes = await RunAsync(MovePlan(root, moved, $"{name}-a.txt", $"{name}-folder", $"{name}-c.txt"),
+                new CleanupLog(logs.Root), new OtherDrive(long.MaxValue, moved));
+        }
+
+        Assert.Equal([OutcomeKind.CopiedOriginalKept, OutcomeKind.Failed, OutcomeKind.CopiedOriginalKept], outcomes.Select(o => o.Kind));
+        Assert.All([first, locked, fine, last], path => Assert.True(File.Exists(path)));
+        Assert.Equal(Path.Combine(moved, $"{name}-a.txt"), outcomes[0].NewPath);
+        Assert.True(File.Exists(Path.Combine(moved, $"{name}-a.txt")));
+        Assert.True(File.Exists(Path.Combine(moved, $"{name}-c.txt")));
+        Assert.False(Directory.Exists(Path.Combine(moved, $"{name}-folder"))); // the half copy isn't left behind
+        Assert.Null(outcomes[1].NewPath);
+        Assert.Contains("locked.txt", outcomes[1].Detail);
+    }
+
+    [Fact]
+    public async Task Original_changed_after_its_copy_is_kept()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var first = temp.File($"{name}-1.txt", 10);
+        var second = temp.File($"{name}-2.txt", 10);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+
+        // The first file is copied, then edited while the second one is being moved.
+        var outcomes = await RunAsync(MovePlan(root, moved, $"{name}-1.txt", $"{name}-2.txt"), new CleanupLog(logs.Root),
+            new OtherDrive(long.MaxValue, moved), progress: new OnSecond(() => File.AppendAllText(first, "edited")));
+
+        Assert.Equal([OutcomeKind.CopiedOriginalKept, OutcomeKind.Moved], outcomes.Select(o => o.Kind));
+        Assert.Equal(16, new FileInfo(first).Length);
+        Assert.Equal(10, new FileInfo(Path.Combine(moved, $"{name}-1.txt")).Length);
+        Assert.False(File.Exists(second));
+    }
+
+    [Fact]
+    public async Task Not_enough_space_is_caught_before_anything_moves()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        temp.File($"{name}-a.txt", 5000);
+        temp.File($"{name}-b.txt", 5000);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+        var plan = MovePlan(root, moved, $"{name}-a.txt", $"{name}-b.txt");
+
+        var outcomes = await RunAsync(plan, new CleanupLog(logs.Root), new OtherDrive(6000, moved));
+
+        Assert.Equal([OutcomeKind.Failed, OutcomeKind.Failed], outcomes.Select(o => o.Kind));
+        var needed = plan.Items.SelectMany(i => i.Nodes).Sum(n => Math.Max(n.SizeOnDisk, n.LogicalSize)); // a copy needs at least its length
+        Assert.True(needed >= 10000);
+        Assert.All(outcomes, o => Assert.Equal(CleanupWording.NotEnoughSpace(moved, needed), o.Detail));
+        Assert.True(File.Exists(temp.PathOf($"{name}-a.txt")));
+        Assert.True(File.Exists(temp.PathOf($"{name}-b.txt")));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(moved));
+    }
+
+    [Fact]
+    public async Task Prechecks_flag_not_enough_space_only_for_copies()
+    {
+        using var temp = new TempFolder();
+        var name = TestName();
+        temp.File($"{name}-copy.txt", 5000);
+        temp.File($@"Near\{name}-rename.txt", 5000);
+        temp.File($"{name}-gone.txt", 5000);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+        var plan = MovePlan(root, moved, $"{name}-copy.txt", $@"Near\{name}-rename.txt", $"{name}-gone.txt");
+        File.Delete(temp.PathOf($"{name}-gone.txt"));
+
+        var tight = new MovePrechecks(new OtherDrive(4000, moved, temp.PathOf("Near"))).Check(plan);
+        var roomy = new MovePrechecks(new OtherDrive(100_000, moved, temp.PathOf("Near"))).Check(plan);
+
+        Assert.Equal([PrecheckProblem.NotEnoughSpace, PrecheckProblem.None, PrecheckProblem.Gone], tight.Select(p => p.Problem));
+        Assert.Equal([PrecheckProblem.None, PrecheckProblem.None, PrecheckProblem.Gone], roomy.Select(p => p.Problem));
+    }
+
+    [Fact]
+    public async Task Missing_item_is_not_found_and_the_rest_still_move()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var gone = temp.File($"{name}-gone.txt", 10);
+        var file = temp.File($"{name}.txt", 10);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+        File.Delete(gone);
+
+        var outcomes = await RunAsync(MovePlan(root, moved, $"{name}-gone.txt", $"{name}.txt"), new CleanupLog(logs.Root),
+            new OtherDrive(long.MaxValue, moved));
+
+        Assert.Equal([OutcomeKind.NotFound, OutcomeKind.Moved], outcomes.Select(o => o.Kind));
+        Assert.False(File.Exists(file));
+        Assert.True(File.Exists(Path.Combine(moved, $"{name}.txt")));
+    }
+
+    [Fact]
+    public async Task Path_outside_the_lock_is_blocked_and_untouched()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var outside = temp.File($"{name}.txt", 10);
+        var inside = temp.File($@"profile\ByteBough-Playground\{name}.txt", 10);
+        var moved = temp.Folder(@"profile\ByteBough-Playground\Moved");
+        var root = await ScanAsync(temp.Root);
+        var playgroundOnly = CleanupLock.Development(temp.PathOf("profile"), @"C:\nowhere");
+
+        var outcomes = await RunAsync(MovePlan(root, moved, $"{name}.txt", $@"profile\ByteBough-Playground\{name}.txt"),
+            new CleanupLog(logs.Root), cleanupLock: playgroundOnly);
+
+        Assert.Equal([OutcomeKind.Blocked, OutcomeKind.Moved], outcomes.Select(o => o.Kind));
+        Assert.True(File.Exists(outside));
+        Assert.False(File.Exists(inside));
+    }
+
+    [Fact]
+    public async Task Folder_outside_the_lock_blocks_everything()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var file = temp.File($@"profile\ByteBough-Playground\{name}.txt", 10);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+        var playgroundOnly = CleanupLock.Development(temp.PathOf("profile"), @"C:\nowhere");
+
+        var outcome = Assert.Single(await RunAsync(MovePlan(root, moved, $@"profile\ByteBough-Playground\{name}.txt"),
+            new CleanupLog(logs.Root), cleanupLock: playgroundOnly));
+
+        Assert.Equal(OutcomeKind.Blocked, outcome.Kind);
+        Assert.True(File.Exists(file));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(moved));
+    }
+
+    [Fact]
+    public async Task Item_that_can_no_longer_be_ticked_is_left_alone()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var file = temp.File($"{name}.txt", 10);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root, node => node.Name.StartsWith("bytebough-test-", StringComparison.Ordinal) ? SystemItem : Yours);
+
+        var outcome = Assert.Single(await RunAsync(MovePlan(root, moved, $"{name}.txt"), new CleanupLog(logs.Root)));
+
+        Assert.Equal(OutcomeKind.Failed, outcome.Kind);
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task Cancel_keeps_every_original()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var first = temp.File($"{name}-1.txt", 10);
+        var second = temp.File($"{name}-2.txt", 10);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+        using var cancel = new CancellationTokenSource();
+
+        var outcomes = await RunAsync(MovePlan(root, moved, $"{name}-1.txt", $"{name}-2.txt"), new CleanupLog(logs.Root),
+            new OtherDrive(long.MaxValue, moved), progress: new CancelAfterFirst(cancel), cancel: cancel);
+
+        Assert.Equal([OutcomeKind.CopiedOriginalKept, OutcomeKind.Cancelled], outcomes.Select(o => o.Kind));
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(second));
+    }
+
+    [Fact]
+    public async Task Every_outcome_is_logged()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var gone = temp.File($"{name}-gone.txt", 10);
+        var file = temp.File($"{name}.txt", 10);
+        var moved = temp.Folder("Moved");
+        var root = await ScanAsync(temp.Root);
+        File.Delete(gone);
+        var log = new CleanupLog(logs.Root);
+
+        await RunAsync(MovePlan(root, moved, $"{name}-gone.txt", $"{name}.txt"), log, new OtherDrive(long.MaxValue, moved));
+
+        var entries = log.ReadAll();
+        Assert.Equal(["NotFound", "Moved"], entries.Select(e => e.Result));
+        Assert.All(entries, e => Assert.Equal("move", e.Action));
+        Assert.Equal([gone, file], entries.Select(e => e.Path));
+        Assert.Equal([null, Path.Combine(moved, $"{name}.txt")], entries.Select(e => e.To));
+        Assert.Single(entries.Select(e => e.Batch).Distinct());
+    }
+
+    [Fact]
+    public async Task Nothing_moves_when_the_log_cant_be_written()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var file = temp.File($"{name}.txt", 10);
+        var moved = temp.Folder("Moved");
+        var notAFolder = logs.File("not-a-folder", 1);
+        var root = await ScanAsync(temp.Root);
+
+        var outcome = Assert.Single(await RunAsync(MovePlan(root, moved, $"{name}.txt"), new CleanupLog(notAFolder)));
+
+        Assert.Equal(OutcomeKind.Cancelled, outcome.Kind);
+        Assert.True(File.Exists(file));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(moved));
+    }
+
+    /// <summary>
+    /// Moves to another real drive. Runs only when BYTEBOUGH_TEST_SECOND_DRIVE names a folder on one (CI sets
+    /// D:\bb-tests); it never runs on a PC that doesn't set it. Moves go to its ByteBough-Playground\move-… folder.
+    /// </summary>
+    [Fact]
+    public async Task Real_second_drive_move()
+    {
+        var secondDrive = Environment.GetEnvironmentVariable("BYTEBOUGH_TEST_SECOND_DRIVE");
+        Assert.SkipWhen(string.IsNullOrEmpty(secondDrive), "BYTEBOUGH_TEST_SECOND_DRIVE isn't set.");
+
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var file = temp.File($"{name}.txt", 10);
+        temp.File($@"{name}-folder\inside.txt", 20);
+        var moved = Directory.CreateDirectory(Path.Combine(secondDrive, "ByteBough-Playground", "move-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+        var volumes = new VolumeInfo();
+        Assert.NotEqual(volumes.VolumeId(temp.Root), volumes.VolumeId(moved));
+        var root = await ScanAsync(temp.Root);
+
+        try
+        {
+            var outcomes = await RunAsync(MovePlan(root, moved, $"{name}.txt", $"{name}-folder"), new CleanupLog(logs.Root),
+                volumes, CleanupLock.Development(secondDrive, Path.GetTempPath()));
+
+            Assert.Equal([OutcomeKind.Moved, OutcomeKind.Moved], outcomes.Select(o => o.Kind));
+            Assert.False(File.Exists(file));
+            Assert.Equal(10, new FileInfo(Path.Combine(moved, $"{name}.txt")).Length);
+            Assert.Equal(20, new FileInfo(Path.Combine(moved, $"{name}-folder", "inside.txt")).Length);
+        }
+        finally
+        {
+            Directory.Delete(moved, recursive: true);
+        }
+    }
+
+    /// <summary>Pretends the given folders are on another drive, with this much free space there.</summary>
+    private sealed class OtherDrive(long freeBytes, params string[] otherDriveFolders) : IVolumeInfo
+    {
+        public string? VolumeId(string path) =>
+            otherDriveFolders.Any(f => path.Equals(f, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(f + @"\", StringComparison.OrdinalIgnoreCase))
+                ? "{other}"
+                : "{this}";
+
+        public long FreeBytes(string folder) => freeBytes;
+
+        public bool IsNetwork(string path) => false;
+
+        public bool IsRemovable(string path) => false;
+
+        public RecycleBinLimits? RecycleBin(string volumeId) => null;
+    }
+
+    private sealed class OnSecond(Action action) : IProgress<CleanupProgress>
+    {
+        public void Report(CleanupProgress value)
+        {
+            if (value.Done == 1 && value.Total > 1)
+            {
+                action();
+            }
+        }
+    }
+
+    private sealed class CancelAfterFirst(CancellationTokenSource cancel) : IProgress<CleanupProgress>
+    {
+        public void Report(CleanupProgress value)
+        {
+            if (value.Done == 1)
+            {
+                cancel.Cancel();
+            }
+        }
+    }
+}

@@ -49,6 +49,15 @@ jobs:
       - name: Build
         run: dotnet build -c Release
 
+      # Real_second_drive_move moves test files from C: to this folder. It only runs where this is set.
+      - name: Give the move test a second drive
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'D:\')) { throw 'This runner has no D: drive for the second-drive move test.' }
+          New-Item -ItemType Directory -Force 'D:\bb-tests' | Out-Null
+          'BYTEBOUGH_TEST_SECOND_DRIVE=D:\bb-tests' >> $env:GITHUB_ENV
+          Write-Host '::notice::The second-drive move test runs on D:\bb-tests.'
+
       - name: Test
         run: dotnet test -c Release --no-build
 
