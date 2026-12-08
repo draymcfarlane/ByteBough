@@ -275,6 +275,116 @@ public class DirectoryWalkerTests
             session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task The_reader_is_chosen_before_the_walk_starts()
+    {
+        var drive = new FakeDrive().File(@"a\b\one.bin", 1 * MB).File(@"a\two.bin", 2 * MB).Folder(@"c\empty");
+        var index = new DriveIndex(drive.Root, FakeDrive.RootId, drive.IndexRecords());
+        var standard = await ScanAsync(drive);
+        var readsByStandard = drive.ReadCount;
+
+        var session = DirectoryWalker.Start(new ScanRequest(drive.Root, null, 4), new StubLabeler(),
+            _ => Task.FromResult(new ReaderChoice(index, ScanMethod.Fast, "Read from the drive's index.")), CancellationToken.None);
+        var outcome = await session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ScanOutcome.Completed, outcome);
+        Assert.Equal(ScanMethod.Fast, session.Method);
+        Assert.Equal("Read from the drive's index.", session.MethodNote);
+        Assert.Equal(readsByStandard, drive.ReadCount); // the fake drive itself wasn't read again: the index was
+        Assert.Equal(Shape(standard.Root), Shape(session.Root));
+        Assert.Equal(3 * MB, session.Root.SizeOnDisk);
+    }
+
+    [Fact]
+    public async Task A_standard_scan_says_so()
+    {
+        var session = await ScanAsync(new FakeDrive().File("a.bin", 1 * MB));
+
+        Assert.Equal(ScanMethod.Standard, session.Method);
+        Assert.Null(session.MethodNote);
+        Assert.False(session.IsPreparing);
+    }
+
+    [Fact]
+    public async Task While_the_reader_is_being_chosen_the_session_says_so()
+    {
+        var drive = new FakeDrive().File("a.bin", 1 * MB);
+        var chosen = new TaskCompletionSource<ReaderChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var session = DirectoryWalker.Start(new ScanRequest(drive.Root, null, 4), new StubLabeler(), _ =>
+        {
+            asked.SetResult();
+            return chosen.Task;
+        }, CancellationToken.None);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.True(session.IsPreparing);
+        Assert.True(session.GetProgress().IsPreparing);
+        Assert.False(session.Completion.IsCompleted);
+        Assert.Equal(0, drive.ReadCount);
+
+        chosen.SetResult(new ReaderChoice(drive, ScanMethod.Standard, null));
+        await session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.False(session.IsPreparing);
+        Assert.False(session.GetProgress().IsPreparing);
+        Assert.Equal(1 * MB, session.Root.SizeOnDisk);
+    }
+
+    [Fact]
+    public async Task Cancelling_while_choosing_cancels_the_scan()
+    {
+        var drive = new FakeDrive().File("a.bin", 1 * MB);
+        using var cancel = new CancellationTokenSource();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var session = DirectoryWalker.Start(new ScanRequest(drive.Root, null, 4), new StubLabeler(), async ct =>
+        {
+            asked.SetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            return new ReaderChoice(drive, ScanMethod.Fast, null);
+        }, cancel.Token);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await cancel.CancelAsync();
+        var outcome = await session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ScanOutcome.Cancelled, outcome);
+        Assert.False(session.IsPreparing);
+        Assert.Equal(0, drive.ReadCount);
+    }
+
+    [Fact]
+    public async Task A_chooser_that_throws_fails_the_scan()
+    {
+        var session = DirectoryWalker.Start(new ScanRequest(@"C:\", null, 4), new StubLabeler(),
+            _ => throw new InvalidOperationException("the helper broke"), CancellationToken.None);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        Assert.Equal("the helper broke", error.Message);
+        Assert.False(session.IsPreparing);
+        Assert.False(session.IsFullyScanned);
+    }
+
+    /// <summary>Every node's path, size and counts, in name order: two scans of the same drive match exactly.</summary>
+    private static List<string> Shape(ScanNode root)
+    {
+        var lines = new List<string>();
+        Add(root, "");
+        return lines;
+
+        void Add(ScanNode node, string path)
+        {
+            lines.Add($"{path} {node.Kind} {node.SizeOnDisk} {node.LogicalSize} {node.FileCount} {node.FolderCount}");
+            foreach (var child in node.Children.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                Add(child, path + "\\" + child.Name);
+            }
+        }
+    }
+
     private static async Task<ScanSession> ScanAsync(FakeDrive drive, ILabeler? labeler = null,
         long? expectedBytes = null, int parallelism = 4)
     {

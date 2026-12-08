@@ -100,6 +100,39 @@ public sealed class FakeDrive : IDirectoryReader
         return this;
     }
 
+    /// <summary>
+    /// The root folder's ID in <see cref="IndexRecords"/>: NTFS's root is file record 5 with sequence number 5. The
+    /// fake numbers its own items from 1, so none can share the root's ID.
+    /// </summary>
+    public const ulong RootId = 0x0005_0000_0000_0005;
+
+    /// <summary>
+    /// The drive as a file index lists it: one record per name, pointing at its folder's ID. A junction is a folder
+    /// with nothing under it, as in the real index (its contents belong to its target).
+    /// </summary>
+    public IReadOnlyList<IndexRecord> IndexRecords()
+    {
+        var ids = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase) { [Root] = RootId };
+        foreach (var (folder, entries) in _folders)
+        {
+            foreach (var entry in entries.Where(e => e.IsFolder))
+            {
+                ids[Child(folder, entry.Name)] = entry.FileId;
+            }
+        }
+
+        return
+        [
+            .. _folders.SelectMany(f => f.Value.Select(e => new IndexRecord(e.FileId, ids[f.Key], e.Name, e.IsFolder,
+                e.LogicalSize, e.AllocatedSize, e.Attributes, e.ReparseTag, e.LastWriteUtc, e.LastAccessUtc))),
+        ];
+    }
+
+    /// <summary>Every folder's full path (the root included), for reading each one.</summary>
+    public IReadOnlyList<string> FolderPaths => [.. _folders.Keys];
+
+    private static string Child(string folder, string name) => folder.EndsWith('\\') ? folder + name : folder + "\\" + name;
+
     public DirectoryListing Read(string folderPath)
     {
         int count = Interlocked.Increment(ref _readCount);

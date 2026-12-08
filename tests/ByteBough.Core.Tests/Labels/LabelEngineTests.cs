@@ -326,6 +326,35 @@ public class LabelEngineTests
     }
 
     /// <summary>Labels every folder from the drive root down, parent first, the way the walker does.</summary>
+    [Theory]
+    [InlineData(@"C:\Users\sam")]
+    [InlineData(@"C:\Users\sam\Documents\taxes.pdf")]
+    [InlineData(@"C:\Users\sam\AppData\Local\Temp")]          // a Temp rule would otherwise make this safe to clear
+    [InlineData(@"C:\Users\sam\AppData\Local\npm-cache")]
+    public void Another_accounts_folder_and_everything_in_it_is_another_accounts_files(string path)
+    {
+        var label = LabelOf(path);
+
+        Assert.Equal(LabelKind.OtherAccount, label.Kind);
+        Assert.Equal("Another account's files", label.Chip);
+        Assert.Equal("Belongs to another account on this PC, so ByteBough leaves it alone.", label.Reason);
+        Assert.False(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you")]
+    [InlineData(@"C:\Users\YOU\Documents")]
+    [InlineData(@"C:\Users\Public")]
+    [InlineData(@"C:\Users\Default")]
+    [InlineData(@"C:\Users\Default User")]
+    [InlineData(@"C:\Users\All Users")]
+    [InlineData(@"D:\Users\sam")]          // not the Users folder: just a folder on another drive
+    [InlineData(@"C:\Users\sam.txt")]      // a file, not an account
+    public void Your_profile_and_Public_are_not_another_account(string path)
+    {
+        Assert.NotEqual(LabelKind.OtherAccount, LabelOf(path, isFile: path.EndsWith(".txt")).Kind);
+    }
+
     private Label LabelOf(string path, bool isFile = false, FileAttributes attributes = FileAttributes.None)
     {
         var names = path.Split('\\', StringSplitOptions.RemoveEmptyEntries);

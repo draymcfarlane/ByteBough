@@ -21,6 +21,7 @@ public sealed class ScanSession
     private long _labeledBytes;
     private int _unreadableFolders;
     private string _currentPath;
+    private volatile bool _preparing;
 
     internal ScanSession(ScanRequest request, ScanNode root)
     {
@@ -50,13 +51,33 @@ public sealed class ScanSession
 
     public TimeSpan Elapsed => _stopwatch.Elapsed;
 
+    /// <summary>How this scan reads the drive. Settled once <see cref="IsPreparing"/> is false.</summary>
+    public ScanMethod Method { get; private set; }
+
+    /// <summary>Why the scan reads the drive the way it does, when that's worth saying (fast scan wasn't possible, say).</summary>
+    public string? MethodNote { get; private set; }
+
+    /// <summary>True while the scan is still choosing how to read the drive (fast scan reading the index), before any folder is read.</summary>
+    public bool IsPreparing => _preparing;
+
     public ScanProgress GetProgress() => new(
         Interlocked.Read(ref _files),
         Interlocked.Read(ref _folders),
         Interlocked.Read(ref _bytesFound),
         Interlocked.Read(ref _labeledBytes),
         Volatile.Read(ref _currentPath),
-        Volatile.Read(ref _unreadableFolders));
+        Volatile.Read(ref _unreadableFolders),
+        _preparing);
+
+    internal void StartPreparing() => _preparing = true;
+
+    /// <summary>The reader is chosen. Method and note are set before preparing ends, so whoever sees it end sees them.</summary>
+    internal void FinishPreparing(ScanMethod method, string? note)
+    {
+        Method = method;
+        MethodNote = note;
+        _preparing = false;
+    }
 
     internal void SetCurrentPath(string path) => Volatile.Write(ref _currentPath, path);
 

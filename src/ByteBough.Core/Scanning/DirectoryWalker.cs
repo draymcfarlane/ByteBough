@@ -21,18 +21,61 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
             + "administrators can open. Windows manages it.",
         Selectable: false);
 
-    public ScanSession Start(ScanRequest request, CancellationToken cancellationToken)
+    /// <summary>A standard scan: this walker's reader, folder by folder.</summary>
+    public ScanSession Start(ScanRequest request, CancellationToken cancellationToken) =>
+        Start(request, labeler, _ => Task.FromResult(new ReaderChoice(reader, ScanMethod.Standard, null)), cancellationToken);
+
+    /// <summary>
+    /// Starts a scan that first chooses how to read the drive (for fast scan, reading the whole index can take a
+    /// while), then walks with that reader. The session says <see cref="ScanSession.IsPreparing"/> until it's chosen.
+    /// Cancelling while choosing ends the scan as Cancelled; a chooser that throws fails it (Completion throws).
+    /// </summary>
+    public static ScanSession Start(ScanRequest request, ILabeler labeler,
+        Func<CancellationToken, Task<ReaderChoice>> chooseReader, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(request.RootPath);
         ArgumentOutOfRangeException.ThrowIfLessThan(request.MaxParallelism, 1);
+        ArgumentNullException.ThrowIfNull(labeler);
+        ArgumentNullException.ThrowIfNull(chooseReader);
 
         var root = new ScanNode(request.RootPath, parent: null, NodeKind.Folder, FileAttributes.Directory, DateTime.MinValue);
         var session = new ScanSession(request, root);
-        var walk = new Walk(reader, labeler, session, cancellationToken);
+        session.StartPreparing();
 
-        // Task.Run so the scan never runs on the caller's (UI) thread, even for a moment.
-        session.Completion = Task.Run(walk.RunAsync, CancellationToken.None);
+        // Task.Run so neither choosing nor scanning ever runs on the caller's (UI) thread, even for a moment.
+        session.Completion = Task.Run(() => ChooseThenWalkAsync(session, labeler, chooseReader, cancellationToken), CancellationToken.None);
         return session;
+    }
+
+    private static async Task<ScanOutcome> ChooseThenWalkAsync(ScanSession session, ILabeler labeler,
+        Func<CancellationToken, Task<ReaderChoice>> chooseReader, CancellationToken cancellationToken)
+    {
+        ReaderChoice choice;
+        try
+        {
+            choice = await chooseReader(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            session.FinishPreparing(ScanMethod.Standard, null);
+            session.StopClock();
+            return ScanOutcome.Cancelled;
+        }
+        catch
+        {
+            session.FinishPreparing(ScanMethod.Standard, null);
+            session.StopClock();
+            throw;
+        }
+
+        session.FinishPreparing(choice.Method, choice.Note);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            session.StopClock();
+            return ScanOutcome.Cancelled;
+        }
+
+        return await new Walk(choice.Reader, labeler, session, cancellationToken).RunAsync().ConfigureAwait(false);
     }
 
     /// <summary>

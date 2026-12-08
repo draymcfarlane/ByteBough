@@ -38,4 +38,7 @@ public enum LabelKind
 
     /// <summary>Your file in Downloads, unused for over a year or an installer for an app you have. Set by Suggestions.</summary>
     OldDownload,
+
+    /// <summary>Inside another account's user folder. Never selectable.</summary>
+    OtherAccount,
 }

@@ -183,4 +183,23 @@ public class SelectionTests
         Assert.Equal(1, selection.Count);
         Assert.Equal(0, selection.RemoveUnselectable());
     }
+
+    [Fact]
+    public async Task Another_accounts_folder_cannot_be_selected()
+    {
+        var labeler = new LabelEngine(RuleSet.LoadBuiltIn(), TestFolders.You, []);
+        var root = await RootOf(new FakeDrive()
+            .File(@"Users\sam\Videos\holiday.mp4", 900 * MB)
+            .File(@"Users\sam\AppData\Local\Temp\x.tmp", MB)
+            .File(@"Users\you\Videos\mine.mp4", MB), labeler);
+
+        Assert.False(Selection.CanSelect(Find(root, @"Users\sam")));
+        Assert.False(Selection.CanSelect(Find(root, @"Users\sam\Videos\holiday.mp4")));
+        Assert.False(Selection.CanSelect(Find(root, @"Users\sam\AppData\Local\Temp\x.tmp")));
+        Assert.False(new Selection().TryAdd(Find(root, @"Users\sam\Videos")));
+        Assert.True(Selection.CanSelect(Find(root, @"Users\you\Videos\mine.mp4")));
+
+        TreeLabeler.Apply(root, labeler); // a reopened scan is labeled again
+        Assert.False(Selection.CanSelect(Find(root, @"Users\sam\Videos\holiday.mp4")));
+    }
 }

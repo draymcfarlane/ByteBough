@@ -9,4 +9,5 @@ public readonly record struct ScanProgress(
     long BytesFound,
     long LabeledBytes,
     string CurrentPath,
-    int UnreadableFolders);
+    int UnreadableFolders,
+    bool IsPreparing = false);

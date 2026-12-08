@@ -30,6 +30,9 @@ public sealed class LabelEngine : ILabeler
     private static readonly Label UnknownLabel = new(LabelKind.Unknown, "Unknown",
         "ByteBough doesn't recognize this. Find out what it's for before you remove it.", Selectable: true);
 
+    private static readonly Label OtherAccountLabel = new(LabelKind.OtherAccount, "Another account's files",
+        "Belongs to another account on this PC, so ByteBough leaves it alone.", Selectable: false);
+
     private static readonly Label UnclaimedAppFilesLabel = new(LabelKind.AppOwned, "App files",
         "No installed app claims this folder. It may be left over from an app you removed, or shared by other apps.", Selectable: true);
 
@@ -54,6 +57,9 @@ public sealed class LabelEngine : ILabeler
     private readonly Label _usersLabel;
 
     private readonly KnownFolders _folders;
+
+    // Folders in Users that aren't another account: yours, the shared ones, and the template Windows copies for new accounts.
+    private readonly HashSet<string> _notOtherAccounts;
     private readonly HashSet<Label> _containers = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, Label> _containersByPath = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _containerNames = new(StringComparer.OrdinalIgnoreCase);
@@ -71,6 +77,10 @@ public sealed class LabelEngine : ILabeler
     public LabelEngine(RuleSet rules, KnownFolders folders, IReadOnlyList<InstalledApp> apps)
     {
         _folders = folders;
+        _notOtherAccounts = new(StringComparer.OrdinalIgnoreCase)
+        {
+            WinPath.GetName(folders.UserProfile), "Public", "Default", "Default User", "All Users",
+        };
         _usersLabel = new Label(LabelKind.YourFiles, "Users",
             $"Files for each account on this PC. Yours are in {WinPath.GetName(folders.UserProfile)}.", Selectable: true);
 
@@ -97,8 +107,8 @@ public sealed class LabelEngine : ILabeler
     {
         var parent = node.Parent;
 
-        // 1. Everything inside a System folder is System.
-        if (parent?.Label.Kind == LabelKind.System)
+        // 1. Everything inside a System folder is System, and everything in another account's folder is theirs.
+        if (parent?.Label.Kind is LabelKind.System or LabelKind.OtherAccount)
         {
             return parent.Label;
         }
@@ -109,6 +119,14 @@ public sealed class LabelEngine : ILabeler
             && parent is { Parent: null } && WinPath.IsDriveRoot(parent.Name))
         {
             return SystemRootFileLabel;
+        }
+
+        // 2b. Another account's folder, directly in Users. Decided before any rule, so even its caches and temp
+        //     files stay theirs: ByteBough never suggests or cleans up another person's files.
+        if (node.Kind == NodeKind.Folder && parent is not null && ReferenceEquals(parent.Label, _usersLabel)
+            && !_notOtherAccounts.Contains(node.Name))
+        {
+            return OtherAccountLabel;
         }
 
         // 3. A rule from rules.json matches this item's own path. The most specific rule wins.
