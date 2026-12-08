@@ -51,6 +51,23 @@ internal static partial class NativeMethods
         public byte AdditionalParameters;
     }
 
+    // --- Fast scan: reading a drive's Master File Table straight off the disk (admin only) ---
+
+    internal const uint GENERIC_READ = 0x80000000;
+    internal const int ERROR_ACCESS_DENIED = 5;
+
+    /// <summary>Reads go straight to the disk, skipping Windows' cache: faster for one big read, and the cache isn't flooded.</summary>
+    internal const uint FILE_FLAG_NO_BUFFERING = 0x20000000;
+    internal const uint FILE_FLAG_SEQUENTIAL_SCAN = 0x08000000;
+
+    /// <summary>Asks NTFS for its layout: cluster and record sizes, and where the Master File Table starts.</summary>
+    internal const uint FSCTL_GET_NTFS_VOLUME_DATA = 0x00090064;
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool ReadFile(SafeFileHandle file, byte* buffer, uint bytesToRead, out uint bytesRead,
+        NativeOverlapped* overlapped);
+
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static unsafe partial bool DeviceIoControl(SafeFileHandle device, uint ioControlCode,

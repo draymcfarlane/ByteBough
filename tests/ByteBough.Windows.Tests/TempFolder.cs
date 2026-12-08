@@ -8,7 +8,7 @@ namespace ByteBough.Windows.Tests;
 /// </summary>
 public sealed partial class TempFolder : IDisposable
 {
-    private static readonly string BaseFolder = Path.Combine(Path.GetTempPath(), "ByteBough.Tests");
+    private static readonly string BaseFolder = LongPath(Path.Combine(Path.GetTempPath(), "ByteBough.Tests"));
     private readonly List<string> _junctions = [];
 
     public TempFolder()
@@ -33,6 +33,32 @@ public sealed partial class TempFolder : IDisposable
 
     public string Folder(string relativePath) => Directory.CreateDirectory(PathOf(relativePath)).FullName;
 
+    /// <summary>Creates an NTFS-compressed file of <paramref name="size"/> bytes of repeating text, so it takes less room than its size.</summary>
+    public unsafe string Compressed(string relativePath, int size)
+    {
+        var path = PathOf(relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite))
+        {
+            ushort format = 1; // COMPRESSION_FORMAT_DEFAULT
+            if (!DeviceIoControl(stream.SafeFileHandle, 0x0009C040 /* FSCTL_SET_COMPRESSION */, &format, sizeof(ushort),
+                    null, 0, out _, IntPtr.Zero))
+            {
+                throw new IOException($"FSCTL_SET_COMPRESSION failed: {Marshal.GetLastPInvokeErrorMessage()}");
+            }
+
+            var text = new byte[size];
+            for (var i = 0; i < size; i++)
+            {
+                text[i] = (byte)('a' + (i % 26));
+            }
+
+            stream.Write(text);
+        }
+
+        return path;
+    }
+
     /// <summary>Creates a second name for an existing file (a hard link). Both names share one file ID.</summary>
     public string HardLink(string relativePath, string existingRelativePath)
     {
@@ -41,6 +67,39 @@ public sealed partial class TempFolder : IDisposable
         if (!CreateHardLink(path, PathOf(existingRelativePath), IntPtr.Zero))
         {
             throw new IOException($"CreateHardLink failed: {Marshal.GetLastPInvokeErrorMessage()}");
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// Creates a file that Windows has compacted (<c>compact /exe</c>, as CompactOS does): its data moves into a hidden
+    /// compressed stream. On disk the file is a reparse point, but Windows' overlay filter hides that from programs,
+    /// which see an ordinary file that takes less room. Needs no admin rights.
+    /// </summary>
+    public string Compacted(string relativePath, int size)
+    {
+        var path = PathOf(relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var text = new byte[size];
+        for (var i = 0; i < size; i++)
+        {
+            text[i] = (byte)('a' + (i % 26));
+        }
+
+        System.IO.File.WriteAllBytes(path, text);
+        using var compact = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "compact.exe", $"/c /exe:xpress4k \"{path}\"")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+        })!;
+        compact.StandardOutput.ReadToEnd();
+        compact.WaitForExit();
+        if (compact.ExitCode != 0)
+        {
+            throw new IOException($"compact /exe failed with exit code {compact.ExitCode}");
         }
 
         return path;
@@ -93,6 +152,26 @@ public sealed partial class TempFolder : IDisposable
             // Leftover temp files are harmless; don't hide the test's own result.
         }
     }
+
+    /// <summary>
+    /// Expands 8.3 short names (GitHub's runner has TEMP = C:\Users\RUNNER~1\...). The drive index holds long names
+    /// only, so a test comparing it with a folder needs that folder's long path.
+    /// </summary>
+    private static unsafe string LongPath(string path)
+    {
+        Directory.CreateDirectory(path);
+        var buffer = stackalloc char[32_768];
+        var length = GetLongPathName(path, buffer, 32_768);
+        return length is 0 or > 32_768 ? path : new string(buffer, 0, (int)length);
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetLongPathNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static unsafe partial uint GetLongPathName(string shortPath, char* longPath, uint bufferLength);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint ioControlCode,
+        void* inBuffer, uint inBufferSize, void* outBuffer, uint outBufferSize, out uint bytesReturned, IntPtr overlapped);
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateHardLinkW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]

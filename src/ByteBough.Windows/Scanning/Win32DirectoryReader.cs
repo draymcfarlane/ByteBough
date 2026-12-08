@@ -142,6 +142,7 @@ public sealed class Win32DirectoryReader : IDirectoryReader
         }
     }
 
-    private static DateTime FromFileTime(long fileTime) =>
+    /// <summary>A FILETIME as UTC; zero, negative or impossible times become <see cref="DateTime.MinValue"/>.</summary>
+    internal static DateTime FromFileTime(long fileTime) =>
         fileTime <= 0 || fileTime > MaxFileTime ? DateTime.MinValue : DateTime.FromFileTimeUtc(fileTime);
 }
