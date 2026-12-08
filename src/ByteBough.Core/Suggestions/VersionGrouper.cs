@@ -85,7 +85,7 @@ public static partial class VersionGrouper
             stem = stem[..match.Index].TrimEnd(Separators);
         }
 
-        return (stem.Trim(Separators), extension);
+        return (stem.TrimEnd(Separators), extension); // the start stays: "_tsc" isn't a version of "tsc"
     }
 
     // One version marker at the end of a name: "_v12", "(1)", "- Copy", "final2", "_real", or a date

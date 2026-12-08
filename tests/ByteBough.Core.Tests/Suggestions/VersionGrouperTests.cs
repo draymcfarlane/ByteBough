@@ -30,6 +30,8 @@ public class VersionGrouperTests
     [InlineData("invoice_1001.pdf", "invoice_1001.pdf")]
     [InlineData("photocopy.jpg", "photocopy.jpg")]
     [InlineData("README", "readme")]
+    [InlineData("_tsc.js", "_tsc.js")]
+    [InlineData("-1_-3.xwmc", "-1_-3.xwmc")]
     public void BaseName_drops_version_markers(string name, string expected)
     {
         Assert.Equal(expected, VersionGrouper.BaseName(name));
@@ -114,6 +116,17 @@ public class VersionGrouperTests
     {
         Add(@"Users\you\Documents\invoice_1001.pdf", daysAfterStart: 1);
         Add(@"Users\you\Documents\invoice_1002.pdf", daysAfterStart: 2);
+
+        Assert.Empty(await FindAsync());
+    }
+
+    [Fact]
+    public async Task A_leading_underscore_or_dash_is_part_of_the_name()
+    {
+        Add(@"Users\you\Documents\tsc.js", daysAfterStart: 2);
+        Add(@"Users\you\Documents\_tsc.js", daysAfterStart: 1);
+        Add(@"Users\you\Documents\1_-3.xwmc", daysAfterStart: 2);
+        Add(@"Users\you\Documents\-1_-3.xwmc", daysAfterStart: 1);
 
         Assert.Empty(await FindAsync());
     }
