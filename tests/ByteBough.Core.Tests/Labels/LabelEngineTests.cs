@@ -355,11 +355,129 @@ public class LabelEngineTests
         Assert.NotEqual(LabelKind.OtherAccount, LabelOf(path, isFile: path.EndsWith(".txt")).Kind);
     }
 
-    private Label LabelOf(string path, bool isFile = false, FileAttributes attributes = FileAttributes.None)
+    private const string MarkedReason = "You marked this folder as yours.";
+
+    private static LabelEngine MarkedEngine(params string[] mineFolders) =>
+        new(RuleSet.LoadBuiltIn(), Folders, [XyzEditor, Steam], mineFolders);
+
+    [Fact]
+    public void A_folder_you_marked_is_your_files()
+    {
+        // The rules call npm's folder a cache; you said it's yours.
+        var label = LabelOf(MarkedEngine(@"C:\Users\you\AppData\Local\npm-cache"), @"C:\Users\you\AppData\Local\npm-cache");
+
+        Assert.Equal(LabelKind.YourFiles, label.Kind);
+        Assert.Equal("Your files", label.Chip);
+        Assert.Equal(MarkedReason, label.Reason);
+        Assert.True(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you\AppData\Local\npm-cache", @"C:\Users\you\AppData\Local\npm-cache\_cacache\index-v5")]
+    [InlineData(@"C:\Users\you\AppData\Local\Google", @"C:\Users\you\AppData\Local\Google\Chrome\User Data\Default\Cache")]
+    [InlineData(@"C:\Program Files (x86)\Steam", @"C:\Program Files (x86)\Steam\steamapps\shadercache\730")]
+    [InlineData(@"C:\Intel", @"C:\Intel\Logs")]
+    public void Everything_inside_a_marked_folder_is_your_files(string marked, string inside)
+    {
+        var label = LabelOf(MarkedEngine(marked), inside);
+
+        Assert.Equal(LabelKind.YourFiles, label.Kind);
+        Assert.Equal(MarkedReason, label.Reason);
+        Assert.True(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Windows", @"C:\Windows")]
+    [InlineData(@"C:\Windows", @"C:\Windows\System32\drivers")]
+    [InlineData(@"C:\ProgramData", @"C:\ProgramData\Microsoft\Windows\Start Menu")]
+    [InlineData(@"C:\Program Files", @"C:\Program Files\WindowsApps")]
+    [InlineData(@"D:\", @"D:\$Recycle.Bin\S-1-5-21-1")]
+    public void Marking_does_not_override_System(string marked, string path)
+    {
+        var label = LabelOf(MarkedEngine(marked), path);
+
+        Assert.Equal(LabelKind.System, label.Kind);
+        Assert.False(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you")]
+    [InlineData(@"C:\Users\you\AppData")]
+    [InlineData(@"C:\Users\you\AppData\Local")]
+    [InlineData(@"C:\Users\you\Documents")]
+    [InlineData(@"C:\Users\you\Downloads")]
+    public void Windows_own_folders_inside_a_marked_folder_keep_their_label(string folder)
+    {
+        var label = LabelOf(MarkedEngine(@"C:\Users\you"), folder);
+
+        Assert.Equal(LabelOf(folder), label);
+        Assert.True(label.Protected);
+        Assert.False(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\you\AppData\Local\Temp")]
+    [InlineData(@"C:\Users\you\AppData\Roaming\XyzEditor")]
+    [InlineData(@"C:\Users\you\Downloads\setup-old")]
+    public void What_is_inside_Windows_own_folders_in_a_marked_folder_is_your_files(string path)
+    {
+        var label = LabelOf(MarkedEngine(@"C:\Users\you"), path);
+
+        Assert.Equal(LabelKind.YourFiles, label.Kind);
+        Assert.Equal(MarkedReason, label.Reason);
+        Assert.True(label.Selectable);
+    }
+
+    [Theory]
+    [InlineData(@"c:\users\YOU\appdata\local\NPM-CACHE")]
+    [InlineData(@"C:\Users\you\AppData\Local\npm-cache\")]
+    [InlineData(@" C:\Users\you\AppData\Local\npm-cache ")]
+    public void Marked_folders_match_without_case(string marked)
+    {
+        var engine = MarkedEngine(marked);
+
+        Assert.Equal(MarkedReason, LabelOf(engine, @"C:\Users\you\AppData\Local\npm-cache").Reason);
+        Assert.Equal(MarkedReason, LabelOf(engine, @"C:\Users\you\AppData\Local\npm-cache\_cacache").Reason);
+    }
+
+    [Fact]
+    public void A_marked_drive_still_cant_be_ticked_as_a_whole()
+    {
+        var engine = MarkedEngine(@"D:\");
+
+        Assert.Equal(LabelKind.Drive, LabelOf(engine, @"D:\").Kind);
+        Assert.False(LabelOf(engine, @"D:\").Selectable);
+        Assert.Equal(MarkedReason, LabelOf(engine, @"D:\Games").Reason);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users")]
+    [InlineData(@"C:\")]
+    public void Another_accounts_files_stay_theirs_in_a_marked_folder(string marked)
+    {
+        var engine = MarkedEngine(marked);
+
+        Assert.Equal(LabelKind.OtherAccount, LabelOf(engine, @"C:\Users\sam").Kind);
+        Assert.Equal(LabelKind.OtherAccount, LabelOf(engine, @"C:\Users\sam\AppData\Local\Temp").Kind);
+        Assert.Equal(MarkedReason, LabelOf(engine, @"C:\Users\Public\Videos").Reason);
+    }
+
+    [Fact]
+    public void Folders_next_to_a_marked_folder_are_not_marked()
+    {
+        var engine = MarkedEngine(@"C:\Users\you\AppData\Local\npm");
+
+        Assert.Equal(LabelKind.Cache, LabelOf(engine, @"C:\Users\you\AppData\Local\npm-cache").Kind);
+    }
+
+    private Label LabelOf(string path, bool isFile = false, FileAttributes attributes = FileAttributes.None) =>
+        LabelOf(_engine, path, isFile, attributes);
+
+    private static Label LabelOf(LabelEngine engine, string path, bool isFile = false, FileAttributes attributes = FileAttributes.None)
     {
         var names = path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
         var node = new ScanNode(names[0] + @"\", parent: null, NodeKind.Folder, FileAttributes.Directory, default);
-        node.Label = _engine.LabelFor(node);
+        node.Label = engine.LabelFor(node);
 
         for (var i = 1; i < names.Length; i++)
         {
@@ -367,7 +485,7 @@ public class LabelEngineTests
             var kind = last && isFile ? NodeKind.File : NodeKind.Folder;
             var nodeAttributes = !last ? FileAttributes.Directory : isFile ? attributes : attributes | FileAttributes.Directory;
             node = new ScanNode(names[i], node, kind, nodeAttributes, default);
-            node.Label = _engine.LabelFor(node);
+            node.Label = engine.LabelFor(node);
         }
 
         return node.Label;

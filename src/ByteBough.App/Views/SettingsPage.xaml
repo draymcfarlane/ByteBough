@@ -4,6 +4,36 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:ByteBough.App.ViewModels">
 
+    <Page.Resources>
+        <!-- A row of a folder list (Never scan, folders marked as yours): the path, then Remove. -->
+        <DataTemplate x:Key="FolderRowTemplate" x:DataType="vm:FolderRowViewModel">
+            <Grid
+                Padding="12,4"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontFamily="Cascadia Mono, Consolas"
+                    FontSize="12"
+                    Text="{x:Bind Path}"
+                    TextWrapping="Wrap" />
+                <Button
+                    Grid.Column="1"
+                    AutomationProperties.Name="{x:Bind RemoveLabel}"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Command="{x:Bind RemoveCommand}"
+                    Content="Remove"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
     <ScrollViewer>
         <StackPanel
             MaxWidth="860"
@@ -48,40 +78,11 @@
                                     Padding="12,8"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Text="None. Scans include every folder."
-                                    Visibility="{x:Bind ViewModel.HasNoNeverScan, Mode=OneWay}" />
-                                <ItemsControl ItemsSource="{x:Bind ViewModel.NeverScan}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:NeverScanFolderViewModel">
-                                            <Grid
-                                                Padding="12,4"
-                                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                                BorderThickness="0,0,0,1"
-                                                ColumnSpacing="10">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock
-                                                    VerticalAlignment="Center"
-                                                    FontFamily="Cascadia Mono, Consolas"
-                                                    FontSize="12"
-                                                    Text="{x:Bind Path}"
-                                                    TextWrapping="Wrap" />
-                                                <Button
-                                                    Grid.Column="1"
-                                                    AutomationProperties.Name="{x:Bind RemoveLabel}"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    Command="{x:Bind RemoveCommand}"
-                                                    Content="Remove"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    Visibility="{x:Bind ViewModel.NeverScan.IsEmpty, Mode=OneWay}" />
+                                <ItemsControl ItemTemplate="{StaticResource FolderRowTemplate}" ItemsSource="{x:Bind ViewModel.NeverScan.Folders}" />
                             </StackPanel>
                         </Border>
-                        <Button Command="{x:Bind ViewModel.AddNeverScanCommand}" Content="Add folder…" />
+                        <Button Command="{x:Bind ViewModel.NeverScan.AddCommand}" Content="Add folder…" />
                         <TextBlock
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -204,6 +205,46 @@
                             FontSize="13"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="ByteBough always asks you to confirm twice. This can't be turned off." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Labels (design 8). Rule downloads are hidden until the rules service exists (call 11). -->
+            <Border
+                Padding="20,18"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="2">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="Labels" />
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Folders you mark are labeled Your files, so ByteBough never suggests clearing them as caches or app files. Takes effect next time you scan."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock FontWeight="SemiBold" Text="Folders marked as yours" />
+                        <Border
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock
+                                    Padding="12,8"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="None."
+                                    Visibility="{x:Bind ViewModel.MineFolders.IsEmpty, Mode=OneWay}" />
+                                <ItemsControl ItemTemplate="{StaticResource FolderRowTemplate}" ItemsSource="{x:Bind ViewModel.MineFolders.Folders}" />
+                            </StackPanel>
+                        </Border>
+                        <Button Command="{x:Bind ViewModel.MineFolders.AddCommand}" Content="Mark a folder as mine…" />
                     </StackPanel>
                 </StackPanel>
             </Border>

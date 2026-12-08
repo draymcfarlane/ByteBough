@@ -2,8 +2,8 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ByteBough.App.ViewModels;
 
-/// <summary>One row of Settings' "Never scan these folders" list.</summary>
-public sealed partial class NeverScanFolderViewModel(string path, Action<NeverScanFolderViewModel> remove)
+/// <summary>One row of a folder list on the Settings page: the folder's path and its Remove button.</summary>
+public sealed partial class FolderRowViewModel(string path, Action<FolderRowViewModel> remove)
 {
     public string Path { get; } = path;
 

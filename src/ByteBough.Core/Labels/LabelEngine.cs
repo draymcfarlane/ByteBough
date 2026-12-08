@@ -39,6 +39,9 @@ public sealed class LabelEngine : ILabeler
     private static readonly Label UnmatchedAppDataLabel = new(LabelKind.AppData, "App data",
         "Data an app keeps here. ByteBough couldn't tell which app; removing it may reset that app.", Selectable: true);
 
+    private static readonly Label MarkedAsYoursLabel = new(LabelKind.YourFiles, "Your files",
+        "You marked this folder as yours.", Selectable: true);
+
     // Container labels: a folder's children don't inherit them; each child is decided on its own.
     private readonly Label _programFilesLabel = new(LabelKind.InstalledApps, "Installed apps",
         "Where apps are installed. Remove apps in Settings > Apps so they're uninstalled properly.", Selectable: true);
@@ -74,7 +77,17 @@ public sealed class LabelEngine : ILabeler
     private readonly Dictionary<string, Label> _publisherFolderLabels = new(StringComparer.Ordinal);
     private readonly Dictionary<Label, PublisherApps> _publisherAppsByLabel = new(ReferenceEqualityComparer.Instance);
 
-    public LabelEngine(RuleSet rules, KnownFolders folders, IReadOnlyList<InstalledApp> apps)
+    // Folders you marked as yours (Settings → Labels), trimmed of a trailing '\', and their last names for a quick check.
+    private readonly HashSet<string> _markedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _markedNames = new(StringComparer.OrdinalIgnoreCase);
+
+    // Drives, Users and Windows' own folders keep their label inside a marked folder. Each gets a copy here (equal, but a
+    // different object), so a folder's label also says "inside a marked folder" and the folders in it are yours too.
+    private readonly Dictionary<Label, Label> _keptInsideMarked = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Label> _insideMarked = new(ReferenceEqualityComparer.Instance);
+
+    public LabelEngine(RuleSet rules, KnownFolders folders, IReadOnlyList<InstalledApp> apps,
+        IReadOnlyList<string>? mineFolders = null)
     {
         _folders = folders;
         _notOtherAccounts = new(StringComparer.OrdinalIgnoreCase)
@@ -85,6 +98,7 @@ public sealed class LabelEngine : ILabeler
             $"Files for each account on this PC. Yours are in {WinPath.GetName(folders.UserProfile)}.", Selectable: true);
 
         AddContainers();
+        AddMarkedFolders(mineFolders ?? []);
         AddRules(rules);
         AddApps(apps);
     }
@@ -123,10 +137,25 @@ public sealed class LabelEngine : ILabeler
 
         // 2b. Another account's folder, directly in Users. Decided before any rule, so even its caches and temp
         //     files stay theirs: ByteBough never suggests or cleans up another person's files.
-        if (node.Kind == NodeKind.Folder && parent is not null && ReferenceEquals(parent.Label, _usersLabel)
+        if (node.Kind == NodeKind.Folder && parent is not null && IsLabel(parent.Label, _usersLabel)
             && !_notOtherAccounts.Contains(node.Name))
         {
             return OtherAccountLabel;
+        }
+
+        // 2c. A folder you marked as yours, and everything in it, is Your files, so no rule calls it a cache or app files.
+        //     System items keep their label. So do drives and Windows' own folders, which still can't be ticked as a
+        //     whole; what's inside them is yours.
+        if (_insideMarked.Count > 0 && IsMarkedOrInsideMarked(node))
+        {
+            if (MatchRule(node) is { Kind: LabelKind.System } systemLabel)
+            {
+                return systemLabel;
+            }
+
+            return MatchContainer(node) is { } container && _keptInsideMarked.TryGetValue(container, out var kept)
+                ? kept
+                : MarkedAsYoursLabel;
         }
 
         // 3. A rule from rules.json matches this item's own path. The most specific rule wins.
@@ -200,6 +229,23 @@ public sealed class LabelEngine : ILabeler
         }
 
         return node;
+    }
+
+    /// <summary>True for <paramref name="original"/> and for its copy kept inside a marked folder.</summary>
+    private bool IsLabel(Label label, Label original) =>
+        ReferenceEquals(label, original)
+        || (_keptInsideMarked.TryGetValue(original, out var kept) && ReferenceEquals(label, kept));
+
+    private bool IsMarkedOrInsideMarked(ScanNode node)
+    {
+        if (node.Parent is { } parent && _insideMarked.Contains(parent.Label))
+        {
+            return true;
+        }
+
+        // A drive root's name is "D:\"; marked paths are kept without the trailing '\'.
+        return _markedNames.Contains(node.Name.TrimEnd(WinPath.Separator))
+            && _markedPaths.Contains(node.FullPath.TrimEnd(WinPath.Separator));
     }
 
     private Label? MatchRule(ScanNode node)
@@ -307,6 +353,32 @@ public sealed class LabelEngine : ILabeler
             _containersByPath.TryAdd(folder, label);
             _containerNames.Add(WinPath.GetName(folder));
             _containers.Add(label);
+        }
+    }
+
+    private void AddMarkedFolders(IReadOnlyList<string> folders)
+    {
+        foreach (var folder in folders)
+        {
+            var path = folder.Trim().TrimEnd(WinPath.Separator);
+            if (path.Length > 0)
+            {
+                _markedPaths.Add(path);
+                _markedNames.Add(WinPath.GetName(path));
+            }
+        }
+
+        if (_markedPaths.Count == 0)
+        {
+            return;
+        }
+
+        _insideMarked.Add(MarkedAsYoursLabel);
+        foreach (var label in new[] { DriveLabel, _appDataRootLabel, _appDataFolderLabel, _windowsFolderLabel, _usersLabel })
+        {
+            var kept = label with { };
+            _keptInsideMarked[label] = kept;
+            _insideMarked.Add(kept);
         }
     }
 

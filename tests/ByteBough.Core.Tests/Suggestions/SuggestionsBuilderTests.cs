@@ -91,6 +91,18 @@ public class SuggestionsBuilderTests
     }
 
     [Fact]
+    public async Task A_marked_cache_is_not_offered_on_Suggestions()
+    {
+        _c.Add(@"Users\you\AppData\Local\npm-cache\_cacache\index", 6 * MB);
+        _c.Add(@"Users\you\AppData\Local\Google\Chrome\User Data\Default\Cache\data_1", MB);
+        await _c.ScanAsync(mineFolders: [@"C:\Users\you\AppData\Local\npm-cache"]);
+
+        var items = Assert.Single(_c.Build().Groups).Items;
+
+        Assert.Equal("Chrome cache", Assert.Single(items).Title);
+    }
+
+    [Fact]
     public async Task Empty_groups_are_hidden()
     {
         _c.Add(@"Users\you\Documents\notes.txt", MB);

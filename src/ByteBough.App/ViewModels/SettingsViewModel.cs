@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using ByteBough.App.Services;
 using ByteBough.Core.Cleanup;
 using ByteBough.Core.Formatting;
@@ -13,7 +12,7 @@ namespace ByteBough.App.ViewModels;
 
 /// <summary>
 /// Settings: Scanning (fast scan, folders never to scan), Scan results (what to save and where), Clean-up (where
-/// items go by default) and Updates.
+/// items go by default), Labels (folders marked as yours) and Updates.
 /// </summary>
 public sealed partial class SettingsViewModel(
     SettingsService settings,
@@ -32,11 +31,12 @@ public sealed partial class SettingsViewModel(
     public partial bool FastScan { get; set; }
 
     /// <summary>"Never scan these folders": listed by a scan, never read.</summary>
-    public ObservableCollection<NeverScanFolderViewModel> NeverScan { get; } = [];
+    public FolderListViewModel NeverScan => field ??= new(folderPicker,
+        () => settings.Current.NeverScan, list => settings.Save(settings.Current with { NeverScan = list }));
 
-    /// <summary>True while the list is empty ("None. Scans include every folder.").</summary>
-    [ObservableProperty]
-    public partial bool HasNoNeverScan { get; set; } = true;
+    /// <summary>Folders marked as yours (Labels): they and everything in them are labeled Your files.</summary>
+    public FolderListViewModel MineFolders => field ??= new(folderPicker,
+        () => settings.Current.MineFolders, list => settings.Save(settings.Current with { MineFolders = list }));
 
     /// <summary>On: whole scans are saved and reopen without scanning. Off: only a summary is kept.</summary>
     [ObservableProperty]
@@ -118,7 +118,8 @@ public sealed partial class SettingsViewModel(
         DefaultFolder = current.DefaultFolder;
         DefaultDestination = current.DefaultDestination;
         SkipTooBig = current.SkipTooBigForRecycleBin;
-        ShowNeverScan(current.NeverScan);
+        NeverScan.Load();
+        MineFolders.Load();
         _loading = false;
 
         var folder = current.ResultsFolder ?? results.DefaultResultsFolder;
@@ -210,48 +211,6 @@ public sealed partial class SettingsViewModel(
         ResultsFolder = folder;
         ShowProblem(problem);
     }
-
-    /// <summary>Add folder… under "Never scan these folders". A folder already on the list isn't added twice.</summary>
-    [RelayCommand]
-    private async Task AddNeverScanAsync()
-    {
-        if (await folderPicker.PickFolderAsync() is not { } folder)
-        {
-            return;
-        }
-
-        var list = settings.Current.NeverScan;
-        if (list.Any(p => SamePath(p, folder)))
-        {
-            return;
-        }
-
-        SaveNeverScan([.. list, folder]);
-    }
-
-    private void RemoveNeverScan(NeverScanFolderViewModel row) =>
-        SaveNeverScan([.. settings.Current.NeverScan.Where(p => !SamePath(p, row.Path))]);
-
-    private void SaveNeverScan(IReadOnlyList<string> list)
-    {
-        settings.Save(settings.Current with { NeverScan = list });
-        ShowNeverScan(list);
-    }
-
-    private void ShowNeverScan(IReadOnlyList<string> list)
-    {
-        NeverScan.Clear();
-        foreach (var path in list)
-        {
-            NeverScan.Add(new NeverScanFolderViewModel(path, RemoveNeverScan));
-        }
-
-        HasNoNeverScan = NeverScan.Count == 0;
-    }
-
-    /// <summary>Same folder, ignoring case and a trailing backslash (as scans match them).</summary>
-    private static bool SamePath(string a, string b) =>
-        string.Equals(a.TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
     private SaveFolderProblem Check(string folder) =>
         SaveFolderCheck.Check(folder, locations.CloudRoots(), locations.IsNetworkDrive(folder));

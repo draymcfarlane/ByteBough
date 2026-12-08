@@ -29,8 +29,8 @@ internal sealed class SuggestionsTestDrive
     public void Add(string path, long size, DateTime lastWriteUtc) =>
         _drive.File(path, size, lastWriteUtc: lastWriteUtc);
 
-    public async Task<ScanNode> ScanAsync() =>
-        Root = await TestScan.RootOf(_drive, new LabelEngine(RuleSet.LoadBuiltIn(), TestFolders.You, Apps));
+    public async Task<ScanNode> ScanAsync(IReadOnlyList<string>? mineFolders = null) =>
+        Root = await TestScan.RootOf(_drive, new LabelEngine(RuleSet.LoadBuiltIn(), TestFolders.You, Apps, mineFolders));
 
     public SuggestionsResult Build(bool lastAccessTracked = true, IReadOnlyList<DuplicateGroup>? duplicates = null) =>
         SuggestionsBuilder.Build(Root!, new SuggestionInputs(TestFolders.You, Apps, Now, lastAccessTracked, duplicates));

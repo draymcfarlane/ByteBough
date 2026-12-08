@@ -44,7 +44,8 @@ public sealed class ScanService(
         try
         {
             // The labels need the installed-apps list from the registry, which takes a moment; keep the window responsive.
-            var labeler = await Task.Run(BuildLabeler);
+            var mineFolders = settings.Current.MineFolders;
+            var labeler = await Task.Run(() => BuildLabeler(mineFolders));
             var tryFast = settings.Current.FastScan && target.Drive is not null;
             IFileSystemScanner scanner = tryFast ? fastScanner : standardScanner;
             var request = ScanRequest.For(target.Path, target.Drive) with { NeverScan = settings.Current.NeverScan };
@@ -71,6 +72,7 @@ public sealed class ScanService(
     /// </summary>
     public async Task<ScanSession?> OpenSavedAsync(RecentScan scan)
     {
+        var mineFolders = settings.Current.MineFolders;
         var session = await Task.Run(() =>
         {
             if (results.Open(scan) is not { } saved)
@@ -78,7 +80,7 @@ public sealed class ScanService(
                 return null;
             }
 
-            TreeLabeler.Apply(saved.Root, BuildLabeler());
+            TreeLabeler.Apply(saved.Root, BuildLabeler(mineFolders));
             var request = new ScanRequest(saved.Header.RootPath, saved.Header.ExpectedBytes, MaxParallelism: 1);
             return ScanSession.FromSaved(request, saved.Root, saved.Header.Outcome);
         });
@@ -91,8 +93,9 @@ public sealed class ScanService(
         return session;
     }
 
-    private LabelEngine BuildLabeler() =>
-        new(RuleSet.LoadBuiltIn(), knownFolders.Get(), installedApps.GetInstalledApps());
+    /// <summary>The labeler for a scan. <paramref name="mineFolders"/> are the folders marked as yours in Settings → Labels.</summary>
+    private LabelEngine BuildLabeler(IReadOnlyList<string> mineFolders) =>
+        new(RuleSet.LoadBuiltIn(), knownFolders.Get(), installedApps.GetInstalledApps(), mineFolders);
 
     private async Task KeepWhenDoneAsync(ScanSession session, CancellationTokenSource cancel)
     {
