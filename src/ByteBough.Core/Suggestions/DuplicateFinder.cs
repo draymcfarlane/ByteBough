@@ -18,9 +18,6 @@ public sealed partial class DuplicateFinder(IFileContents contents, KnownFolders
     private const int EdgeBytes = 65_536;
     private const long ReportEvery = 4 * 1_048_576;
 
-    // Offline, FILE_ATTRIBUTE_RECALL_ON_OPEN and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS: reading would download it.
-    private const FileAttributes OnlineOnly = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
-
     /// <summary>Groups sorted by the space they'd free, largest first. Runs in the background.</summary>
     public Task<IReadOnlyList<DuplicateGroup>> FindAsync(ScanNode root, IProgress<DuplicateProgress>? progress, CancellationToken ct) =>
         Task.Run(() => Find(root, progress, ct), ct);
@@ -73,7 +70,7 @@ public sealed partial class DuplicateFinder(IFileContents contents, KnownFolders
             if (node.Kind == NodeKind.File)
             {
                 // A second hard link has SizeOnDisk 0 (the scan counts the file once), so it never gets here.
-                if (node.Label.Kind == LabelKind.YourFiles && node.SizeOnDisk >= MinimumSize && (node.Attributes & OnlineOnly) == 0)
+                if (node.Label.Kind == LabelKind.YourFiles && node.SizeOnDisk >= MinimumSize && !CloudFiles.IsOnlineOnly(node))
                 {
                     yield return node;
                 }
