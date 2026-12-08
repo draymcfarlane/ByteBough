@@ -13,6 +13,9 @@ public sealed class SuggestionTicks
     /// <summary>How many rows are ticked.</summary>
     public int Count => _items.Count;
 
+    /// <summary>The ticked rows, in the order they were ticked.</summary>
+    public IReadOnlyList<SuggestionItem> Items => [.. _items];
+
     /// <summary>Everything to clean, each once, leaving out anything inside another ticked folder.</summary>
     public IReadOnlyList<ScanNode> Nodes => SuggestionNodes.TopMost(_items.SelectMany(i => i.Nodes));
 

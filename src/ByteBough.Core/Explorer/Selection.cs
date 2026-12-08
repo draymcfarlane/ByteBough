@@ -17,6 +17,9 @@ public sealed class Selection
     /// <summary>Size on disk of everything ticked.</summary>
     public long TotalSize => _selected.Sum(n => n.SizeOnDisk);
 
+    /// <summary>The ticked items (a ticked folder, not what's inside it).</summary>
+    public IReadOnlyList<ScanNode> Nodes => [.. _selected];
+
     /// <summary>
     /// False for System items, folders holding System items (such as C:\), folders ByteBough couldn't read
     /// and the "Space ByteBough couldn't read" row. Safety rule 3: these can't be ticked anywhere.

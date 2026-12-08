@@ -1,11 +1,16 @@
 namespace ByteBough.Core.Tests.Fakes;
 
-/// <summary>A new empty folder under the system temp folder, removed again when the test ends.</summary>
+/// <summary>
+/// A new empty folder under %TEMP%\ByteBough.Tests (the development lock lets clean-up touch only there and
+/// the playground), removed again when the test ends.
+/// </summary>
 internal sealed class TempFolder : IDisposable
 {
+    private static readonly string BaseFolder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ByteBough.Tests");
+
     public TempFolder()
     {
-        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ByteBough-tests-" + Guid.NewGuid().ToString("N"));
+        Path = System.IO.Path.Combine(BaseFolder, "core-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path);
     }
 

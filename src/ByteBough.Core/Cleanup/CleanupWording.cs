@@ -1,0 +1,125 @@
+using ByteBough.Core.Formatting;
+using ByteBough.Core.Paths;
+
+namespace ByteBough.Core.Cleanup;
+
+/// <summary>Every string in the review dialog (designs 5 and 5b) and on the Result page (design 6).</summary>
+public static class CleanupWording
+{
+    // Step 1
+    public const string Step1 = "Step 1 of 2";
+    public const string Step1Hint = "Untick anything you want to keep";
+    public const string WhereTo = "Where should they go?";
+    public const string RecycleBinChoice = "Move to Recycle Bin";
+    public const string RecycleBinChoiceNote = " · you can restore them later";
+    public const string FolderChoice = "Move to another folder";
+    public const string ChooseFolder = "Choose folder…";
+    public const string SkipIt = "Skip it";
+    public const string Cancel = "Cancel";
+    public const string Continue = "Continue";
+
+    // Step 2
+    public const string Step2 = "Step 2 of 2";
+    public const string ConfirmNote = "Every change is written to History.";
+    public const string Back = "Back";
+
+    // Result
+    public const string RecycleBinNote = "The green part is what you freed. Space comes back fully once you empty the Recycle Bin.";
+
+    private const string Skipped = "It will be skipped, not deleted permanently.";
+
+    /// <summary>"Clean up 5 items (10.7 GB)".</summary>
+    public static string Step1Title(int count, long size) => $"Clean up {Items(count)} ({ByteSize.Format(size)})";
+
+    /// <summary>The warning under an item with a problem: "old-backup.vhdx (18 GB) is too big for the Recycle Bin. …"</summary>
+    public static string Problem(CleanupItem item, PrecheckProblem problem)
+    {
+        var what = $"{item.Title} ({ByteSize.Format(item.Size)})";
+        return problem switch
+        {
+            PrecheckProblem.TooBigForRecycleBin => $"{what} is too big for the Recycle Bin. {Skipped}",
+            PrecheckProblem.NoRecycleBinOnDrive => $"{what} is on a drive without a Recycle Bin. {Skipped}",
+            PrecheckProblem.NetworkDrive => $"{what} is on a network drive. {Skipped}",
+            PrecheckProblem.Gone => $"{what} no longer exists.",
+            _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "This problem has no per-item warning."),
+        };
+    }
+
+    /// <summary>"There isn't enough free space in E:\Archive (needs 10.7 GB)."</summary>
+    public static string NotEnoughSpace(string folder, long needed) =>
+        $"There isn't enough free space in {folder} (needs {ByteSize.Format(needed)}).";
+
+    /// <summary>"Move 5 items (10.7 GB) to the Recycle Bin?" or "Move 5 items (10.7 GB) to E:\Archive?"</summary>
+    public static string ConfirmTitle(CleanupDestination destination, string? folder, int count, long size) =>
+        $"Move {Items(count)} ({ByteSize.Format(size)}) to {Where(destination, folder)}?";
+
+    public static string ConfirmBody(CleanupDestination destination) => destination == CleanupDestination.RecycleBin
+        ? "They stay in the Recycle Bin until you empty it, so you can still restore them."
+        : "Moves to another drive copy everything first, and remove the originals only after every copy succeeds.";
+
+    public static string ConfirmButton(CleanupDestination destination) =>
+        destination == CleanupDestination.RecycleBin ? "Yes, move to Recycle Bin" : "Yes, move them";
+
+    /// <summary>"Freed 10.7 GB on C:", "Moved 10.7 GB to E:\Archive", or "Nothing was cleaned up" / "Nothing was moved".</summary>
+    public static string ResultTitle(CleanupDestination destination, string? folder, string drive, CleanupSummary summary)
+    {
+        if (summary.Done == 0)
+        {
+            return destination == CleanupDestination.RecycleBin ? "Nothing was cleaned up" : "Nothing was moved";
+        }
+
+        var size = ByteSize.Format(summary.Freed);
+        return destination == CleanupDestination.RecycleBin
+            ? $"Freed {size} on {drive.TrimEnd(WinPath.Separator)}"
+            : $"Moved {size} to {folder}";
+    }
+
+    /// <summary>"5 items moved to the Recycle Bin · 1 skipped", "5 items moved · 1 skipped", or why nothing moved.</summary>
+    public static string ResultSubtitle(CleanupDestination destination, string? folder, CleanupSummary summary)
+    {
+        // A copy was made and then kept, so a move across drives stopped: every original stays (safety rule 4).
+        if (destination == CleanupDestination.Folder && summary.CopiesKept > 0)
+        {
+            var failed = summary.CopiesFailed switch
+            {
+                0 => "Every original was kept.",
+                1 => "One copy failed, so every original was kept.",
+                var n => $"{CountFormat.Full(n)} copies failed, so every original was kept.",
+            };
+            var kept = summary.CopiesKept == 1 ? "1 copy is" : $"{CountFormat.Full(summary.CopiesKept)} copies are";
+            return $"{failed} {kept} in {folder}.";
+        }
+
+        if (summary.Done == 0)
+        {
+            return $"{Items(summary.Skipped)} skipped";
+        }
+
+        var done = destination == CleanupDestination.RecycleBin
+            ? $"{Items(summary.Done)} moved to the Recycle Bin"
+            : $"{Items(summary.Done)} moved";
+        return summary.Skipped > 0 ? $"{done} · {CountFormat.Full(summary.Skipped)} skipped" : done;
+    }
+
+    public static string Chip(OutcomeKind kind) => kind switch
+    {
+        OutcomeKind.Recycled => "In Recycle Bin",
+        OutcomeKind.Moved => "Moved",
+        OutcomeKind.CopiedOriginalKept => "Copied, original kept",
+        OutcomeKind.SkippedTooBig => "Skipped: too big for Recycle Bin",
+        OutcomeKind.SkippedNoRecycleBin => "Skipped: no Recycle Bin on this drive",
+        OutcomeKind.SkippedNetworkDrive => "Skipped: network drive",
+        OutcomeKind.SkippedNeedsAdmin => "Skipped: needs admin",
+        OutcomeKind.InUse => "In use",
+        OutcomeKind.NotFound => "Not found",
+        OutcomeKind.Failed => "Failed",
+        OutcomeKind.Blocked => "Blocked: development build",
+        OutcomeKind.Cancelled => "Cancelled",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    private static string Items(int count) => count == 1 ? "1 item" : $"{CountFormat.Full(count)} items";
+
+    private static string Where(CleanupDestination destination, string? folder) =>
+        destination == CleanupDestination.RecycleBin ? "the Recycle Bin" : folder ?? "";
+}
