@@ -12,7 +12,7 @@
 
             <TextBlock Style="{StaticResource PageTitleTextStyle}" Text="Settings" />
 
-            <!-- Scanning, Clean-up, Labels and Appearance arrive in Phase 3. -->
+            <!-- Cards in this order: Scanning, Scan results, Clean-up, Labels, Updates, Appearance. -->
             <Border
                 Padding="20,18"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -69,6 +69,65 @@
                         FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Text="{x:Bind ViewModel.SavedText, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Clean-up (design 8). -->
+            <Border
+                Padding="20,18"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10">
+                <StackPanel Spacing="14">
+                    <TextBlock
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="Clean-up" />
+
+                    <StackPanel Spacing="4">
+                        <TextBlock FontWeight="SemiBold" Text="Default destination" />
+                        <RadioButton
+                            Content="Recycle Bin"
+                            GroupName="DefaultDestination"
+                            IsChecked="{x:Bind ViewModel.IsDefaultRecycleBin, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <!-- MinWidth 0: a RadioButton is 120 px wide by default, which pushed the path away from its label. -->
+                            <RadioButton
+                                MinWidth="0"
+                                VerticalAlignment="Center"
+                                Content="A folder:"
+                                GroupName="DefaultDestination"
+                                IsChecked="{x:Bind ViewModel.IsDefaultFolder, Mode=TwoWay}"
+                                IsEnabled="{x:Bind ViewModel.HasDefaultFolder, Mode=OneWay}" />
+                            <TextBlock
+                                MaxWidth="380"
+                                VerticalAlignment="Center"
+                                FontFamily="Cascadia Mono, Consolas"
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.DefaultFolderText, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.DefaultFolderText, Mode=OneWay}" />
+                            <Button
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.ChangeDefaultFolderCommand}"
+                                Content="{x:Bind ViewModel.DefaultFolderButtonText, Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <CheckBox Content="Skip files too big for the Recycle Bin instead of asking" IsChecked="{x:Bind ViewModel.SkipTooBig, Mode=TwoWay}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon
+                            FontSize="13"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE72E;" />
+                        <TextBlock
+                            FontSize="13"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="ByteBough always asks you to confirm twice. This can't be turned off." />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

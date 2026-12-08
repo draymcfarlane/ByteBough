@@ -3,6 +3,7 @@ using ByteBough.App.Services;
 using ByteBough.Core.Cleanup;
 using ByteBough.Core.Formatting;
 using ByteBough.Core.Scanning;
+using ByteBough.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -59,6 +60,7 @@ public enum CleanupStep
 public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFolderPicker folderPicker) : ObservableObject
 {
     private ScanSession? _session;
+    private bool _skipTooBig = true;
     private IReadOnlyList<Precheck> _prechecks = [];
     private int _checks;
     private CancellationTokenSource? _cancel;
@@ -117,6 +119,13 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
     [ObservableProperty]
     public partial string? Folder { get; private set; }
 
+    /// <summary>Why the dialog didn't start where Settings says: "Your default folder E:\Archive isn't available, …".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDestinationNote))]
+    public partial string? DestinationNote { get; private set; }
+
+    public bool HasDestinationNote => DestinationNote is not null;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ContinueCommand))]
     public partial bool CanContinue { get; private set; }
@@ -166,13 +175,30 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
 
     public string BackText => CleanupWording.Back;
 
-    /// <summary>Fills Step 1 with the ticked items, all ticked, going to the Recycle Bin.</summary>
-    public void Start(ScanSession session, IReadOnlyList<CleanupItem> items)
+    /// <summary>
+    /// Fills Step 1 with the ticked items, all ticked, going where Settings says. A default folder that isn't there
+    /// (an unplugged drive, say) starts on the Recycle Bin instead, with a note saying so.
+    /// </summary>
+    public async Task StartAsync(ScanSession session, IReadOnlyList<CleanupItem> items, AppSettings settings)
     {
         _session = session;
+        _skipTooBig = settings.SkipTooBigForRecycleBin;
         foreach (var item in items)
         {
             Items.Add(new CleanupItemRowViewModel(item, this));
+        }
+
+        if (settings.DefaultDestination == CleanupDestination.Folder && settings.DefaultFolder is { } folder)
+        {
+            if (await FolderIsThereAsync(folder))
+            {
+                Folder = folder;
+                Destination = CleanupDestination.Folder;
+            }
+            else
+            {
+                DestinationNote = CleanupWording.DefaultFolderMissing(folder);
+            }
         }
 
         _ = RefreshAsync();
@@ -191,6 +217,7 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
         {
             Folder = folder;
             Destination = CleanupDestination.Folder;
+            DestinationNote = null;
         }
     }
 
@@ -259,6 +286,13 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
 
     private List<CleanupItem> Ticked() => [.. Items.Where(r => r.IsChecked).Select(r => r.Item)];
 
+    /// <summary>Whether a folder is there. An unplugged network drive can take many seconds to say no, so after 2 it counts as missing.</summary>
+    private static async Task<bool> FolderIsThereAsync(string folder)
+    {
+        var check = Task.Run(() => Directory.Exists(folder));
+        return await Task.WhenAny(check, Task.Delay(TimeSpan.FromSeconds(2))) == check && await check;
+    }
+
     /// <summary>
     /// Re-checks after every change (ticks, destination, folder): the title, each item's problem, and whether
     /// Continue can be pressed. Checks touch the disk, so they run in the background; a newer check wins.
@@ -266,7 +300,9 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
     private async Task RefreshAsync()
     {
         var ticked = Ticked();
-        Step1Title = CleanupWording.Step1Title(ticked.Count, ticked.Sum(i => i.Size));
+
+        // The last checks still hold for items they cover, so the title doesn't jump while the new ones run.
+        Step1Title = CleanupPlanner.Step1Title(ticked, _prechecks);
         CanContinue = false;
         var check = ++_checks;
         var plan = new CleanupPlan(ticked, Destination, Destination == CleanupDestination.Folder ? Folder : null);
@@ -294,13 +330,23 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
         }
 
         _prechecks = prechecks;
+        Step1Title = CleanupPlanner.Step1Title(ticked, prechecks);
         Problems.Clear();
         foreach (var row in Items)
         {
             row.HasProblem = prechecks.Any(p => ReferenceEquals(p.Item, row.Item) && p.Problem != PrecheckProblem.None);
         }
 
-        foreach (var precheck in prechecks.Where(p => p.Problem is not (PrecheckProblem.None or PrecheckProblem.NotEnoughSpace)))
+        // With "Skip files too big for the Recycle Bin" on, those items are named in one note, not warned about one by
+        // one. They stay ticked, so Step 2 still skips them and the Result page and the log say so (safety rule 2).
+        var leftOut = CleanupPlanner.LeftOutUpFront(prechecks, Destination, _skipTooBig);
+        if (leftOut.Count > 0)
+        {
+            Problems.Add(new CleanupProblemViewModel(CleanupWording.TooBigNote(leftOut.Count, leftOut.Sum(p => p.Item.Size)), null));
+        }
+
+        foreach (var precheck in prechecks.Where(p => p.Problem is not (PrecheckProblem.None or PrecheckProblem.NotEnoughSpace)
+            && !leftOut.Any(l => ReferenceEquals(l.Item, p.Item))))
         {
             var row = Items.First(r => ReferenceEquals(r.Item, precheck.Item));
             Problems.Add(new CleanupProblemViewModel(CleanupWording.Problem(precheck.Item, precheck.Problem), row));

@@ -50,6 +50,26 @@ public static class CleanupPlanner
     public static IReadOnlyList<CleanupItem> ToAct(IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks) =>
         ticked.Where(item => !prechecks.Any(p => ReferenceEquals(p.Item, item) && p.Problem != PrecheckProblem.None)).ToList();
 
+    /// <summary>
+    /// What Step 1 leaves out before the user sees it: with "Skip items too big for the Recycle Bin" on (Settings), an
+    /// item the Recycle Bin can't take is unticked and counted in one note instead of warned about one by one. A folder
+    /// has no size limit, so moving there leaves nothing out; other problems still get their own warning.
+    /// </summary>
+    public static IReadOnlyList<Precheck> LeftOutUpFront(IReadOnlyList<Precheck> prechecks, CleanupDestination destination, bool skipTooBig) =>
+        destination == CleanupDestination.RecycleBin && skipTooBig
+            ? prechecks.Where(p => p.Problem == PrecheckProblem.TooBigForRecycleBin).ToList()
+            : [];
+
+    /// <summary>
+    /// "Clean up 2 items (8.0 MB)": counts only what will go, so a skipped item never inflates it. Too little room
+    /// skips nothing (it keeps Continue disabled until you make room), so those items still count.
+    /// </summary>
+    public static string Step1Title(IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks)
+    {
+        var going = ToAct(ticked, prechecks.Where(p => p.Problem != PrecheckProblem.NotEnoughSpace).ToList());
+        return CleanupWording.Step1Title(going.Count, going.Sum(i => i.Size));
+    }
+
     /// <summary>The Result page's chip for an item that was still ticked at Step 2 with a problem: it was left alone.</summary>
     public static OutcomeKind SkipOutcome(PrecheckProblem problem) => problem switch
     {

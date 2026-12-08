@@ -256,4 +256,20 @@ public class CleanupWordingTests
         Assert.Equal("Moving 1 of 1 · old-backup.vhdx", CleanupWording.Running(new CleanupProgress(0, 1, "old-backup.vhdx")));
         Assert.Equal("Moving 5 of 5", CleanupWording.Running(new CleanupProgress(5, 5, "")));
     }
+
+    [Fact]
+    public void Too_big_note_wording()
+    {
+        Assert.Equal("1 item (18 GB) is too big for the Recycle Bin, so it's left out. You can change this in Settings.",
+            CleanupWording.TooBigNote(1, 18 * GB));
+        Assert.Equal("3 items (40 GB) are too big for the Recycle Bin, so they're left out. You can change this in Settings.",
+            CleanupWording.TooBigNote(3, 40 * GB));
+    }
+
+    [Fact]
+    public void Default_folder_missing_wording()
+    {
+        Assert.Equal(@"Your default folder E:\Archive isn't available, so the Recycle Bin is picked.",
+            CleanupWording.DefaultFolderMissing(Archive));
+    }
 }

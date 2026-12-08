@@ -1,4 +1,5 @@
 using ByteBough.App.Services;
+using ByteBough.Core.Cleanup;
 using ByteBough.Core.Formatting;
 using ByteBough.Core.Scans;
 using ByteBough.Core.Settings;
@@ -9,7 +10,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace ByteBough.App.ViewModels;
 
-/// <summary>Settings: Scan results (what to save and where) and Updates.</summary>
+/// <summary>Settings: Scan results (what to save and where), Clean-up (where items go by default) and Updates.</summary>
 public sealed partial class SettingsViewModel(
     SettingsService settings,
     ScanResultsStore results,
@@ -33,6 +34,49 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     public partial bool CheckForUpdates { get; set; }
 
+    /// <summary>Where the review dialog starts. "A folder" can be picked only once a folder has been chosen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDefaultRecycleBin), nameof(IsDefaultFolder))]
+    public partial CleanupDestination DefaultDestination { get; set; }
+
+    public bool IsDefaultRecycleBin
+    {
+        get => DefaultDestination == CleanupDestination.RecycleBin;
+        set
+        {
+            if (value)
+            {
+                DefaultDestination = CleanupDestination.RecycleBin;
+            }
+        }
+    }
+
+    public bool IsDefaultFolder
+    {
+        get => DefaultDestination == CleanupDestination.Folder;
+        set
+        {
+            if (value)
+            {
+                DefaultDestination = CleanupDestination.Folder;
+            }
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDefaultFolder), nameof(DefaultFolderText), nameof(DefaultFolderButtonText))]
+    public partial string? DefaultFolder { get; private set; }
+
+    public bool HasDefaultFolder => DefaultFolder is not null;
+
+    public string DefaultFolderText => DefaultFolder ?? "No folder chosen";
+
+    public string DefaultFolderButtonText => DefaultFolder is null ? "Choose…" : "Change…";
+
+    /// <summary>Leave items too big for the Recycle Bin out of a clean-up up front, instead of warning about each one.</summary>
+    [ObservableProperty]
+    public partial bool SkipTooBig { get; set; }
+
     /// <summary>The version, "Check for updates" and its status line.</summary>
     public UpdateViewModel Updates => updates;
 
@@ -55,6 +99,9 @@ public sealed partial class SettingsViewModel(
         _loading = true;
         SaveFullResults = current.SaveFullResults;
         CheckForUpdates = current.CheckForUpdates;
+        DefaultFolder = current.DefaultFolder;
+        DefaultDestination = current.DefaultDestination;
+        SkipTooBig = current.SkipTooBigForRecycleBin;
         _loading = false;
 
         var folder = current.ResultsFolder ?? results.DefaultResultsFolder;
@@ -80,6 +127,39 @@ public sealed partial class SettingsViewModel(
         {
             settings.Save(settings.Current with { CheckForUpdates = value });
         }
+    }
+
+    partial void OnDefaultDestinationChanged(CleanupDestination value)
+    {
+        if (!_loading)
+        {
+            settings.Save(settings.Current with { DefaultDestination = value });
+        }
+    }
+
+    partial void OnSkipTooBigChanged(bool value)
+    {
+        if (!_loading)
+        {
+            settings.Save(settings.Current with { SkipTooBigForRecycleBin = value });
+        }
+    }
+
+    /// <summary>
+    /// Change… next to "A folder": choosing one also makes it the default. Whether it suits a clean-up (room, not
+    /// inside what's moving) depends on the items, so the review dialog checks it each time, as for any folder.
+    /// </summary>
+    [RelayCommand]
+    private async Task ChangeDefaultFolderAsync()
+    {
+        if (await folderPicker.PickFolderAsync() is not { } folder)
+        {
+            return;
+        }
+
+        settings.Save(settings.Current with { DefaultFolder = folder });
+        DefaultFolder = folder;
+        DefaultDestination = CleanupDestination.Folder;
     }
 
     [RelayCommand]

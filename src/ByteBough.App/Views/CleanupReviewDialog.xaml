@@ -96,6 +96,12 @@
                         Text="{x:Bind ViewModel.Folder, Mode=OneWay}"
                         TextTrimming="CharacterEllipsis" />
                 </StackPanel>
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.DestinationNote, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind ViewModel.HasDestinationNote, Mode=OneWay}" />
             </StackPanel>
 
             <ItemsControl ItemsSource="{x:Bind ViewModel.Problems}" Visibility="{x:Bind ViewModel.HasProblems, Mode=OneWay}">

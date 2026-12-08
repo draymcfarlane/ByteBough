@@ -160,4 +160,57 @@ public class CleanupPlannerTests
     [InlineData(PrecheckProblem.Gone, OutcomeKind.NotFound)]
     public void A_problem_still_ticked_at_step_2_is_skipped_with_its_chip(PrecheckProblem problem, OutcomeKind outcome) =>
         Assert.Equal(outcome, CleanupPlanner.SkipOutcome(problem));
+
+    private static readonly CleanupItem Cache = new("npm cache", [], 6 * MB);
+    private static readonly CleanupItem Backup = new("old-backup.vhdx", [], 18_000 * MB);
+    private static readonly CleanupItem Report = new("report_v1.docx", [], 2 * MB);
+
+    private static readonly Precheck[] TooBigBackup =
+        [new(Cache, PrecheckProblem.None), new(Backup, PrecheckProblem.TooBigForRecycleBin), new(Report, PrecheckProblem.None)];
+
+    [Fact]
+    public void Too_big_items_are_left_out_up_front_when_the_setting_is_on()
+    {
+        var leftOut = CleanupPlanner.LeftOutUpFront(TooBigBackup, CleanupDestination.RecycleBin, skipTooBig: true);
+
+        Assert.Equal([Backup], leftOut.Select(p => p.Item));
+    }
+
+    [Fact]
+    public void Too_big_items_keep_their_warning_when_the_setting_is_off()
+    {
+        Assert.Empty(CleanupPlanner.LeftOutUpFront(TooBigBackup, CleanupDestination.RecycleBin, skipTooBig: false));
+    }
+
+    [Fact]
+    public void Moving_to_a_folder_leaves_nothing_out_for_size()
+    {
+        Precheck[] prechecks = [new(Backup, PrecheckProblem.TooBigForRecycleBin), new(Report, PrecheckProblem.NoRecycleBinOnDrive)];
+
+        Assert.Empty(CleanupPlanner.LeftOutUpFront(prechecks, CleanupDestination.Folder, skipTooBig: true));
+    }
+
+    [Fact]
+    public void Only_too_big_items_are_left_out_up_front()
+    {
+        Precheck[] prechecks = [new(Report, PrecheckProblem.NoRecycleBinOnDrive), new(Cache, PrecheckProblem.Gone)];
+
+        Assert.Empty(CleanupPlanner.LeftOutUpFront(prechecks, CleanupDestination.RecycleBin, skipTooBig: true));
+    }
+
+    [Fact]
+    public void Step_1_title_counts_only_what_will_go()
+    {
+        Assert.Equal("Clean up 2 items (8.0 MB)", CleanupPlanner.Step1Title([Cache, Backup, Report], TooBigBackup));
+    }
+
+    [Fact]
+    public void Step_1_title_counts_items_that_only_wait_for_room()
+    {
+        // Too little room blocks Continue until you untick something or pick another folder; nothing is skipped,
+        // so the title mustn't drop to "Clean up 0 items" meanwhile.
+        Precheck[] prechecks = [new(Cache, PrecheckProblem.NotEnoughSpace), new(Report, PrecheckProblem.NotEnoughSpace)];
+
+        Assert.Equal("Clean up 2 items (8.0 MB)", CleanupPlanner.Step1Title([Cache, Report], prechecks));
+    }
 }

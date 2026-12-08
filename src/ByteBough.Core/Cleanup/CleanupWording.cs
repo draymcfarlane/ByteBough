@@ -148,6 +148,15 @@ public static class CleanupWording
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
+    /// <summary>Step 1's one note for items left out up front: "1 item (18 GB) is too big for the Recycle Bin, so it's left out. …"</summary>
+    public static string TooBigNote(int count, long size) => count == 1
+        ? $"1 item ({ByteSize.Format(size)}) is too big for the Recycle Bin, so it's left out. You can change this in Settings."
+        : $"{Items(count)} ({ByteSize.Format(size)}) are too big for the Recycle Bin, so they're left out. You can change this in Settings.";
+
+    /// <summary>When Settings says to move to a folder that's gone (an unplugged drive, say), Step 1 starts on the Recycle Bin.</summary>
+    public static string DefaultFolderMissing(string folder) =>
+        $"Your default folder {folder} isn't available, so the Recycle Bin is picked.";
+
     private static string Items(int count) => count == 1 ? "1 item" : $"{CountFormat.Full(count)} items";
 
     private static string Where(CleanupDestination destination, string? folder) =>
