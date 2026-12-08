@@ -173,8 +173,8 @@
 
                             <controls:LabelChip
                                 Grid.Column="1"
-                                Kind="{x:Bind ChipKind}"
-                                Text="{x:Bind ChipText}" />
+                                Kind="{x:Bind ChipKind, Mode=OneWay}"
+                                Text="{x:Bind ChipText, Mode=OneWay}" />
 
                             <TextBlock
                                 Grid.Column="2"
@@ -330,10 +330,16 @@
                             <TextBlock TextWrapping="Wrap">
                                 <Run FontWeight="SemiBold" Text="Why this label: " /><Run Text="{x:Bind ViewModel.Details.Reason, Mode=OneWay}" />
                             </TextBlock>
-                            <Button
-                                Padding="14,8"
-                                Command="{x:Bind ViewModel.Details.OpenInFileExplorerCommand}"
-                                Content="Open in File Explorer" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button
+                                    Padding="14,8"
+                                    Command="{x:Bind ViewModel.Details.OpenInFileExplorerCommand}"
+                                    Content="Open in File Explorer" />
+                                <Button
+                                    Padding="14,8"
+                                    Command="{x:Bind ViewModel.SeeSuggestionsCommand}"
+                                    Content="See suggestions" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>

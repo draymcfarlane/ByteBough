@@ -81,6 +81,7 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
     public void Show()
     {
         _isShowing = true;
+        appState.LabelsChanged += OnLabelsChanged;
         _session = appState.CurrentSession;
         HasSession = _session is not null;
         if (_session is null)
@@ -110,6 +111,7 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
     public void Hide()
     {
         _isShowing = false;
+        appState.LabelsChanged -= OnLabelsChanged;
         _timer?.Stop();
     }
 
@@ -269,6 +271,28 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
 
     [RelayCommand]
     private void GoHome() => navigation.Navigate(PageKeys.Home);
+
+    [RelayCommand]
+    private void SeeSuggestions() => navigation.Navigate(PageKeys.Suggestions);
+
+    /// <summary>Suggestions relabeled some files ("Duplicate", "Old download"): redraw the chips on screen.</summary>
+    private void OnLabelsChanged(ScanSession session)
+    {
+        if (!_isShowing || session != _session)
+        {
+            return;
+        }
+
+        foreach (var row in Rows)
+        {
+            row.RefreshLabel();
+        }
+
+        if (_chosen is not null)
+        {
+            Details.Show(_chosen);
+        }
+    }
 
     private async Task RebuildWhenDoneAsync(ScanSession session)
     {

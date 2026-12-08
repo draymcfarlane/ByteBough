@@ -4,8 +4,10 @@ using ByteBough.Core.Apps;
 using ByteBough.Core.Drives;
 using ByteBough.Core.Scanning;
 using ByteBough.Core.Scans;
+using ByteBough.Core.Suggestions;
 using ByteBough.Windows.Apps;
 using ByteBough.Windows.Drives;
+using ByteBough.Windows.Files;
 using ByteBough.Windows.Folders;
 using ByteBough.Windows.Scanning;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +57,10 @@ public partial class App : Application
         services.AddSingleton<KnownFoldersProvider>();
         services.AddSingleton<IFileSystemScanner, StandardScanner>();
         services.AddSingleton<ScanService>();
+
+        // The duplicate search reads files without downloading OneDrive's online-only ones.
+        services.AddSingleton<IFileContents, NoRecallFileContents>();
+        services.AddSingleton<SuggestionsService>();
         services.AddSingleton<UpdateService>();
 
         // One shared instance: the sidebar card, the update dialog and Settings show the same state.
@@ -64,6 +70,7 @@ public partial class App : Application
         services.AddTransient<HomeViewModel>();
         services.AddTransient<ScanningViewModel>();
         services.AddTransient<ExplorerViewModel>();
+        services.AddTransient<SuggestionsViewModel>();
         services.AddTransient<SettingsViewModel>();
 
         return services.BuildServiceProvider();

@@ -1,0 +1,252 @@
+<Page
+    x:Class="ByteBough.App.Views.SuggestionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ByteBough.App.Controls"
+    xmlns:vm="using:ByteBough.App.ViewModels">
+
+    <Grid>
+        <!-- No finished scan yet. -->
+        <StackPanel
+            Padding="36,32"
+            Spacing="12"
+            Visibility="{x:Bind ViewModel.HasNoResult, Mode=OneWay}">
+            <TextBlock Style="{StaticResource PageTitleTextStyle}" Text="Suggestions" />
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
+                TextWrapping="Wrap" />
+            <Button
+                Padding="16,10"
+                Command="{x:Bind ViewModel.GoHomeCommand}"
+                Content="Go to Home"
+                Style="{StaticResource AccentButtonStyle}"
+                Visibility="{x:Bind ViewModel.ShowGoHome, Mode=OneWay}" />
+        </StackPanel>
+
+        <Grid Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Heading, and how much the suggestions could free. -->
+            <Grid Padding="28,24,28,0" ColumnSpacing="24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="4">
+                    <TextBlock
+                        Style="{StaticResource PageTitleTextStyle}"
+                        Text="{x:Bind ViewModel.Heading, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.Heading, Mode=OneWay}" />
+                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Nothing is selected until you tick it. System files never show up here." TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="You could free up to" />
+                    <TextBlock
+                        HorizontalAlignment="Right"
+                        FontSize="28"
+                        FontWeight="SemiBold"
+                        Foreground="{StaticResource BrandGreenBrush}"
+                        Text="{x:Bind ViewModel.CouldFreeText, Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Filter chips: All, then one per group. -->
+            <ItemsControl
+                Grid.Row="1"
+                Margin="28,16,28,0"
+                ItemsSource="{x:Bind ViewModel.Filters}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SuggestionFilterViewModel">
+                        <ToggleButton
+                            Padding="14,6"
+                            Command="{x:Bind ChooseCommand}"
+                            Content="{x:Bind Text}"
+                            CornerRadius="16"
+                            IsChecked="{x:Bind IsSelected, Mode=TwoWay}">
+                            <ToggleButton.Resources>
+                                <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#1E3A2A" />
+                                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#244632" />
+                                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#1A3325" />
+                                <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#5BD68A" />
+                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#5BD68A" />
+                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#5BD68A" />
+                                <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#2F6B47" />
+                                <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#2F6B47" />
+                                <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#2F6B47" />
+                            </ToggleButton.Resources>
+                        </ToggleButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- One card per group. -->
+            <ScrollViewer Grid.Row="2" Margin="0,16,0,0">
+                <StackPanel Padding="28,0,28,24" Spacing="16">
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Nothing to suggest for this scan: no caches, copies, old downloads or big files of yours turned up."
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Groups}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="16" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SuggestionGroupViewModel">
+                                <Border
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <StackPanel>
+                                        <Grid Padding="16,10" ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox
+                                                MinWidth="0"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Bind Chip}"
+                                                IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                                IsEnabled="{x:Bind CanCheck, Mode=OneWay}" />
+                                            <controls:LabelChip
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Kind="{x:Bind ChipKind}"
+                                                Text="{x:Bind Chip}" />
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="{x:Bind Description}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                Grid.Column="3"
+                                                VerticalAlignment="Center"
+                                                FontWeight="SemiBold"
+                                                Text="{x:Bind SizeText, Mode=OneWay}" />
+                                        </Grid>
+
+                                        <!-- The duplicate search: progress and Cancel, or Stopped and Look again. -->
+                                        <Grid
+                                            Padding="16,12"
+                                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                            BorderThickness="0,1,0,0"
+                                            ColumnSpacing="12"
+                                            Visibility="{x:Bind HasStatus, Mode=OneWay}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Spacing="8">
+                                                <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" />
+                                                <ProgressBar
+                                                    Maximum="100"
+                                                    Visibility="{x:Bind IsSearching, Mode=OneWay}"
+                                                    Value="{x:Bind SearchPercent, Mode=OneWay}" />
+                                            </StackPanel>
+                                            <Button
+                                                Grid.Column="1"
+                                                Padding="14,8"
+                                                Command="{x:Bind CancelSearchCommand}"
+                                                Content="Cancel"
+                                                Visibility="{x:Bind IsSearching, Mode=OneWay}" />
+                                            <Button
+                                                Grid.Column="1"
+                                                Padding="14,8"
+                                                Command="{x:Bind LookAgainCommand}"
+                                                Content="Look again"
+                                                Visibility="{x:Bind IsStopped, Mode=OneWay}" />
+                                        </Grid>
+
+                                        <ItemsControl ItemsSource="{x:Bind Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SuggestionItemViewModel">
+                                                    <Grid
+                                                        Padding="16,10"
+                                                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                                        BorderThickness="0,1,0,0"
+                                                        ColumnSpacing="12">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <CheckBox
+                                                            MinWidth="0"
+                                                            VerticalAlignment="Center"
+                                                            AutomationProperties.Name="{x:Bind Title}"
+                                                            IsChecked="{x:Bind IsChecked, Mode=TwoWay}" />
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock
+                                                                FontSize="12"
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                Text="{x:Bind Detail}"
+                                                                TextTrimming="CharacterEllipsis"
+                                                                ToolTipService.ToolTip="{x:Bind Detail}" />
+                                                        </StackPanel>
+                                                        <TextBlock
+                                                            Grid.Column="2"
+                                                            VerticalAlignment="Center"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            Text="{x:Bind SizeText}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- What's ticked. Clean up… arrives with the review dialog, so it stays disabled for now. -->
+            <Grid
+                Grid.Row="3"
+                Padding="20,14"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0"
+                ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <Run FontWeight="SemiBold" Text="{x:Bind ViewModel.SelectionCountText, Mode=OneWay}" /><Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ViewModel.SelectionDetailText, Mode=OneWay}" />
+                </TextBlock>
+                <Button
+                    Grid.Column="1"
+                    Padding="16,10"
+                    Content="Clean up…"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

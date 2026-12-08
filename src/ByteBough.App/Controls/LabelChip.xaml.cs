@@ -24,6 +24,11 @@ public sealed partial class LabelChip : UserControl
     private static readonly (SolidColorBrush Back, SolidColorBrush Fore) AppColors = Pair(0x1F2A40, 0x9CBBFF);
     private static readonly (SolidColorBrush Back, SolidColorBrush Fore) PlainColors = Pair(0x262A30, 0xC9CDD3);
 
+    // The suggestion chips, from docs/designs/html/4-suggestions.html.
+    private static readonly (SolidColorBrush Back, SolidColorBrush Fore) DuplicateColors = Pair(0x1F2A40, 0x9CBBFF);
+    private static readonly (SolidColorBrush Back, SolidColorBrush Fore) VersionColors = Pair(0x2E2540, 0xCDB0FF);
+    private static readonly (SolidColorBrush Back, SolidColorBrush Fore) OldDownloadColors = Pair(0x3A3020, 0xF5C77A);
+
     public LabelChip()
     {
         InitializeComponent();
@@ -51,6 +56,9 @@ public sealed partial class LabelChip : UserControl
             LabelKind.System => SystemColors,
             LabelKind.Cache or LabelKind.Temp => SafeColors,
             LabelKind.InstalledApps or LabelKind.AppOwned => AppColors,
+            LabelKind.Duplicate => DuplicateColors,
+            LabelKind.LikelyVersion => VersionColors,
+            LabelKind.OldDownload => OldDownloadColors,
             _ => PlainColors,
         };
         Chip.Background = back;

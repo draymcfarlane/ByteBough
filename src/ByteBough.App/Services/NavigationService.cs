@@ -52,7 +52,7 @@ public sealed class NavigationService
                 _frame.Navigate(typeof(ScanningPage));
                 break;
             case PageKeys.Suggestions:
-                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("Suggestions", "Arrives in Phase 2."));
+                _frame.Navigate(typeof(SuggestionsPage));
                 break;
             case PageKeys.History:
                 _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("History", "Arrives in Phase 3."));

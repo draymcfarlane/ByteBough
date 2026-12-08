@@ -87,6 +87,13 @@ public sealed partial class TreeRowViewModel : ObservableObject
         OnPropertyChanged(nameof(ExpanderGlyph));
     }
 
+    /// <summary>Re-reads the label, which Suggestions can change after the scan ("Likely version").</summary>
+    public void RefreshLabel()
+    {
+        OnPropertyChanged(nameof(ChipKind));
+        OnPropertyChanged(nameof(ChipText));
+    }
+
     /// <summary>Re-reads sizes, which grow while a scan runs.</summary>
     public void Refresh()
     {

@@ -17,7 +17,8 @@ public sealed class ScanService(
     IInstalledAppsProvider installedApps,
     AppState appState,
     ScanResultsStore results,
-    SettingsService settings)
+    SettingsService settings,
+    SuggestionsService suggestions)
 {
     private CancellationTokenSource? _cancel;
 
@@ -55,17 +56,27 @@ public sealed class ScanService(
     /// Reads a recent scan's saved results and labels them with today's rules. Null when there's no saved
     /// file or it can't be read. Call on the UI thread; the work happens in the background.
     /// </summary>
-    public Task<ScanSession?> OpenSavedAsync(RecentScan scan) => Task.Run(() =>
+    public async Task<ScanSession?> OpenSavedAsync(RecentScan scan)
     {
-        if (results.Open(scan) is not { } saved)
+        var session = await Task.Run(() =>
         {
-            return null;
+            if (results.Open(scan) is not { } saved)
+            {
+                return null;
+            }
+
+            TreeLabeler.Apply(saved.Root, BuildLabeler());
+            var request = new ScanRequest(saved.Header.RootPath, saved.Header.ExpectedBytes, MaxParallelism: 1);
+            return ScanSession.FromSaved(request, saved.Root, saved.Header.Outcome);
+        });
+
+        if (session is not null)
+        {
+            _ = suggestions.RefreshAsync(session);
         }
 
-        TreeLabeler.Apply(saved.Root, BuildLabeler());
-        var request = new ScanRequest(saved.Header.RootPath, saved.Header.ExpectedBytes, MaxParallelism: 1);
-        return ScanSession.FromSaved(request, saved.Root, saved.Header.Outcome);
-    });
+        return session;
+    }
 
     private LabelEngine BuildLabeler() =>
         new(RuleSet.LoadBuiltIn(), knownFolders.Get(), installedApps.GetInstalledApps());
@@ -76,6 +87,9 @@ public sealed class ScanService(
         {
             var outcome = await session.Completion;
             appState.KeepResults(session);
+
+            // The quick suggestions (everything but duplicates) and their Explorer labels, right away (call 13).
+            _ = suggestions.RefreshAsync(session);
 
             // Saving a whole drive takes a moment, so it happens in the background. Settings are read here,
             // on the UI thread, so a change made while saving applies to the next scan.
