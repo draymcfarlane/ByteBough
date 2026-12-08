@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The built-in labeling rules ship inside the DLL. -->
     <EmbeddedResource Include="Labels\rules.json" LogicalName="ByteBough.Core.Labels.rules.json" />
   </ItemGroup>

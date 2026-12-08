@@ -9,6 +9,10 @@
     <PackageVersion Include="LiveChartsCore.SkiaSharpView.WinUI" Version="2.2.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
   </ItemGroup>
+  <ItemGroup Label="Core">
+    <!-- xxHash128 for finding duplicate files: much faster than SHA-256, and fine for comparing files on one PC. -->
+    <PackageVersion Include="System.IO.Hashing" Version="10.0.15" />
+  </ItemGroup>
   <ItemGroup Label="Tests">
     <!-- Runs on Microsoft.Testing.Platform (opted in via global.json), so no VSTest packages are needed. -->
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
