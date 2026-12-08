@@ -10,6 +10,12 @@ namespace ByteBough.Core.Scanning;
 /// <param name="MaxParallelism">How many folders to read at once (lower for hard disks).</param>
 public sealed record ScanRequest(string RootPath, long? ExpectedBytes, int MaxParallelism = 8)
 {
+    /// <summary>
+    /// Folders below the root that are listed but never read ("Never scan these folders" in Settings). Matched
+    /// ignoring case and a trailing backslash; the root itself is always read.
+    /// </summary>
+    public IReadOnlyList<string> NeverScan { get; init; } = [];
+
     private const int HardDiskParallelism = 2; // a spinning disk slows down when asked for many folders at once
     private const int DefaultParallelism = 8;
 

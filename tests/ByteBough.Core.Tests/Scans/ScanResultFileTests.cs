@@ -52,8 +52,49 @@ public class ScanResultFileTests
 
         var (header, copy) = Read(Bytes(Header(@"C:\"), original));
 
-        Assert.Equal(2, header.FormatVersion);
+        Assert.Equal(ScanResultFile.CurrentVersion, header.FormatVersion);
         Assert.Equal(opened, TestScan.Find(copy, @"a\report.docx").LastAccessUtc);
+    }
+
+    [Fact]
+    public async Task Saved_results_keep_folders_that_were_not_scanned()
+    {
+        var drive = new FakeDrive()
+            .File(@"Users\you\Videos\film.mkv", 4_000_000)
+            .File(@"Users\you\Documents\report.docx", 40_000);
+        var original = await TestScan.RootOf(drive, expectedBytes: 5_000_000, neverScan: [@"C:\Users\you\Videos"]);
+
+        var (header, copy) = Read(Bytes(Header(@"C:\", 5_000_000), original));
+        TreeLabeler.Apply(copy, new StubLabeler());
+
+        Assert.Equal(3, header.FormatVersion);
+        AssertSameTree(original, copy);
+        var videos = TestScan.Find(copy, @"Users\you\Videos");
+        Assert.True(videos.NotScanned);
+        Assert.Equal(LabelKind.NotScanned, videos.Label.Kind);
+        Assert.False(videos.Label.Selectable);
+        Assert.True(TestScan.Find(copy, @"Users\you").HoldsNotScanned); // worked out again on load
+        Assert.True(copy.HoldsNotScanned);
+        Assert.False(TestScan.Find(copy, @"Users\you\Documents").HoldsNotScanned);
+        var unreadable = Assert.Single(copy.Children, c => c.Kind == NodeKind.UnreadableSpace);
+        Assert.EndsWith(" It also includes folders you chose never to scan.", unreadable.Label.Reason);
+    }
+
+    [Fact]
+    public async Task Version_2_results_still_open()
+    {
+        var opened = new DateTime(2026, 6, 7, 8, 9, 10, DateTimeKind.Utc);
+        var drive = new FakeDrive().File(@"a\report.docx", 4096, lastAccessUtc: opened).Folder("b");
+        var original = await TestScan.RootOf(drive);
+        using var stream = new MemoryStream();
+        ScanResultFile.Write(stream, Header(@"C:\") with { FormatVersion = 2 }, original, formatVersion: 2);
+
+        var (header, copy) = Read(stream.ToArray());
+
+        Assert.Equal(2, header.FormatVersion);
+        AssertSameTree(original, copy);
+        Assert.Equal(opened, TestScan.Find(copy, @"a\report.docx").LastAccessUtc);
+        Assert.False(TestScan.Find(copy, "b").NotScanned);
     }
 
     [Fact]
@@ -194,6 +235,7 @@ public class ScanResultFileTests
             Assert.Equal(e.FileCount, a.FileCount);
             Assert.Equal(e.FolderCount, a.FolderCount);
             Assert.Equal(e.CouldNotRead, a.CouldNotRead);
+            Assert.Equal(e.NotScanned, a.NotScanned);
             Assert.Equal(e.Children.Count, a.Children.Count);
             for (var i = 0; i < e.Children.Count; i++)
             {

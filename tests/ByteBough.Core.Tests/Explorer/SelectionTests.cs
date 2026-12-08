@@ -42,6 +42,23 @@ public class SelectionTests
         Assert.False(new Selection().TryAdd(root));
     }
 
+    [Fact]
+    public async Task A_never_scan_folder_and_the_folders_above_it_cannot_be_selected()
+    {
+        var root = await RootOf(new FakeDrive()
+                .File(@"Users\you\Videos\film.mkv", 4 * GB)
+                .File(@"Users\you\Documents\report.docx", 38 * MB),
+            neverScan: [@"C:\Users\you\Videos"]);
+        var selection = new Selection();
+
+        Assert.False(Selection.CanSelect(Find(root, @"Users\you\Videos")));
+        Assert.False(Selection.CanSelect(Find(root, @"Users\you")));
+        Assert.False(Selection.CanSelect(Find(root, "Users")));
+        Assert.False(selection.TryAdd(Find(root, @"Users\you")));
+        Assert.True(selection.TryAdd(Find(root, @"Users\you\Documents"))); // items beside it can still be picked
+        Assert.Equal(1, selection.Count);
+    }
+
     // Windows' own folders can't be ticked as a whole, and neither can a folder holding one: ticking C:\Users
     // would take your user folder with it, and ticking OneDrive would take a Documents folder moved into it.
     [Fact]

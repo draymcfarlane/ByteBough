@@ -22,14 +22,17 @@ public sealed class Selection
 
     /// <summary>
     /// False for System items, folders holding System items (such as C:\), folders ByteBough couldn't read
-    /// and the "Space ByteBough couldn't read" row. Safety rule 3: these can't be ticked anywhere.
+    /// and the "Space ByteBough couldn't read" row. Safety rule 3: these can't be ticked anywhere. Also false for
+    /// folders the user chose never to scan and the folders holding them: what's inside them is unknown.
     /// </summary>
     public static bool CanSelect(ScanNode node) =>
         node.Kind != NodeKind.UnreadableSpace
         && node.Label.Kind != LabelKind.System
         && node.Label.Selectable
         && !node.ContainsSystem
-        && !node.CouldNotRead;
+        && !node.CouldNotRead
+        && !node.NotScanned
+        && !node.HoldsNotScanned;
 
     /// <summary>Ticks <paramref name="node"/>. False if it can't be selected.</summary>
     public bool TryAdd(ScanNode node)

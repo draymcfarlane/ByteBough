@@ -62,9 +62,9 @@ public sealed partial class DetailsViewModel : ObservableObject
     {
         bool isRoot = node.Parent is null;
         Name = isRoot ? node.FullPath : node.Name;
-        SizeText = ByteSize.Format(node.SizeOnDisk);
+        SizeText = node.NotScanned ? TreeRowViewModel.NotScannedSize : ByteSize.Format(node.SizeOnDisk);
         ActualSizeText = ByteSize.Format(node.LogicalSize);
-        HasActualSize = ActualSizeText != SizeText && node.Kind != NodeKind.UnreadableSpace; // only when it reads differently
+        HasActualSize = ActualSizeText != SizeText && node.Kind != NodeKind.UnreadableSpace && !node.NotScanned; // only when it reads differently
         ChipKind = node.Label.Kind;
         ChipText = node.Label.Chip;
         IsFolder = node.IsFolder;

@@ -29,6 +29,7 @@ public sealed class ScanNode
     private ScanNode[] _children = [];
     private volatile bool _containsSystem;
     private volatile bool _couldNotRead;
+    private volatile bool _holdsNotScanned;
 
     internal ScanNode(string name, ScanNode? parent, NodeKind kind, FileAttributes attributes, DateTime lastWriteUtc,
         DateTime? lastAccessUtc = null)
@@ -83,6 +84,15 @@ public sealed class ScanNode
         get => _couldNotRead;
         internal set => _couldNotRead = value;
     }
+
+    /// <summary>True for a folder the user chose never to scan: listed, never read, size 0.</summary>
+    public bool NotScanned { get; internal set; }
+
+    /// <summary>
+    /// True when a folder the user chose never to scan is somewhere below this folder, so it can't be ticked as a
+    /// whole: what's inside the skipped folder is unknown.
+    /// </summary>
+    public bool HoldsNotScanned => _holdsNotScanned;
 
     /// <summary>
     /// True when a System item, or a folder Windows uses (<see cref="Labels.Label.Protected"/>), is somewhere below
@@ -152,6 +162,15 @@ public sealed class ScanNode
         for (var node = Parent; node is not null && !node._containsSystem; node = node.Parent)
         {
             node._containsSystem = true;
+        }
+    }
+
+    /// <summary>Marks every folder above this node as holding a folder that wasn't scanned.</summary>
+    internal void MarkAncestorsHoldNotScanned()
+    {
+        for (var node = Parent; node is not null && !node._holdsNotScanned; node = node.Parent)
+        {
+            node._holdsNotScanned = true;
         }
     }
 

@@ -18,6 +18,7 @@ public sealed class FakeDrive : IDirectoryReader
     private readonly Dictionary<string, string> _junctionTargets = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _denied = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _throwing = new(StringComparer.OrdinalIgnoreCase);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _readsByFolder = new(StringComparer.OrdinalIgnoreCase);
     private ulong _nextFileId = 1;
     private int _readCount;
 
@@ -31,6 +32,9 @@ public sealed class FakeDrive : IDirectoryReader
 
     /// <summary>How many folders have been read so far.</summary>
     public int ReadCount => Volatile.Read(ref _readCount);
+
+    /// <summary>How many times the folder at <paramref name="relativePath"/> was read ("" for the root).</summary>
+    public int ReadsOf(string relativePath) => _readsByFolder.TryGetValue(Full(relativePath), out var reads) ? reads : 0;
 
     /// <summary>Called after each read with the running count (e.g. to cancel a scan midway).</summary>
     public Action<int>? OnRead { get; set; }
@@ -148,6 +152,7 @@ public sealed class FakeDrive : IDirectoryReader
     public DirectoryListing Read(string folderPath)
     {
         int count = Interlocked.Increment(ref _readCount);
+        _readsByFolder.AddOrUpdate(folderPath, 1, (_, reads) => reads + 1);
         try
         {
             if (_throwing.Contains(folderPath))

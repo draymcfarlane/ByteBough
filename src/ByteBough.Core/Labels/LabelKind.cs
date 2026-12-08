@@ -41,4 +41,7 @@ public enum LabelKind
 
     /// <summary>Inside another account's user folder. Never selectable.</summary>
     OtherAccount,
+
+    /// <summary>A folder the user chose never to scan: listed, never read. Never selectable.</summary>
+    NotScanned,
 }

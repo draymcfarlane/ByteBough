@@ -146,6 +146,81 @@ public class DirectoryWalkerTests
         Assert.False(Selection.CanSelect(Find(session.Root, @"Users\you\AppData\Local\Packages\App")));
     }
 
+    private const string NotScannedWhy = "You chose never to scan this folder. You can change this in Settings → Scanning.";
+
+    [Fact]
+    public async Task A_folder_you_never_scan_is_listed_but_not_read()
+    {
+        var drive = new FakeDrive()
+            .File(@"Users\you\Videos\film.mkv", 4 * GB)
+            .File(@"Users\you\Videos\Clips\clip.mp4", 1 * GB)
+            .File(@"Users\you\notes.txt", 1 * KB);
+
+        var session = await ScanAsync(drive, neverScan: [@"C:\Users\you\Videos"]);
+
+        var videos = Find(session.Root, @"Users\you\Videos");
+        Assert.Equal(0, drive.ReadsOf(@"Users\you\Videos"));
+        Assert.Equal(0, drive.ReadsOf(@"Users\you\Videos\Clips"));
+        Assert.Equal(1, drive.ReadsOf(@"Users\you"));
+        Assert.True(videos.NotScanned);
+        Assert.Empty(videos.Children);
+        Assert.Equal(0, videos.SizeOnDisk);
+        Assert.Equal((LabelKind.NotScanned, "Not scanned", false), (videos.Label.Kind, videos.Label.Chip, videos.Label.Selectable));
+        Assert.Equal(NotScannedWhy, videos.Label.Reason);
+        Assert.Equal(1 * KB, session.Root.SizeOnDisk);
+        Assert.Equal((1L, 3L), (session.Root.FileCount, session.Root.FolderCount)); // Users, you, Videos
+        Assert.True(Find(session.Root, @"Users\you").HoldsNotScanned);
+        Assert.True(Find(session.Root, "Users").HoldsNotScanned);
+        Assert.True(session.Root.HoldsNotScanned);
+        Assert.False(videos.HoldsNotScanned);
+    }
+
+    [Fact]
+    public async Task Scanning_a_never_scan_folder_itself_reads_it()
+    {
+        var drive = new FakeDrive().File(@"Users\you\Videos\film.mkv", 4 * GB);
+        var walker = new DirectoryWalker(drive, new StubLabeler());
+
+        var session = walker.Start(new ScanRequest(@"C:\Users\you\Videos", null, 4) { NeverScan = [@"C:\Users\you\Videos"] },
+            CancellationToken.None);
+        await session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, drive.ReadsOf(@"Users\you\Videos"));
+        Assert.False(session.Root.NotScanned);
+        Assert.False(session.Root.HoldsNotScanned);
+        Assert.Equal(4 * GB, session.Root.SizeOnDisk);
+        Assert.Single(session.Root.Children);
+    }
+
+    [Fact]
+    public async Task Never_scan_paths_match_without_case_or_trailing_slash()
+    {
+        var drive = new FakeDrive()
+            .File(@"Users\you\Videos\film.mkv", 4 * GB)
+            .File(@"Users\you\Videos2\other.mkv", 2 * GB)
+            .File(@"Users\you\Vid\short.mkv", 1 * GB);
+
+        var session = await ScanAsync(drive, neverScan: [@"c:\users\YOU\videos\"]);
+
+        Assert.True(Find(session.Root, @"Users\you\Videos").NotScanned);
+        Assert.False(Find(session.Root, @"Users\you\Videos2").NotScanned);
+        Assert.False(Find(session.Root, @"Users\you\Vid").NotScanned);
+        Assert.Equal(3 * GB, session.Root.SizeOnDisk);
+    }
+
+    [Fact]
+    public async Task The_unread_space_row_mentions_skipped_folders()
+    {
+        var drive = new FakeDrive().File(@"Users\you\Videos\film.mkv", 4 * GB).File("a.bin", 1 * GB);
+
+        var session = await ScanAsync(drive, expectedBytes: 6 * GB, neverScan: [@"C:\Users\you\Videos"]);
+
+        var unreadable = Assert.Single(session.Root.Children, c => c.Kind == NodeKind.UnreadableSpace);
+        Assert.Equal(5 * GB, unreadable.SizeOnDisk);
+        Assert.StartsWith("Used space ByteBough couldn't list", unreadable.Label.Reason);
+        Assert.EndsWith(" It also includes folders you chose never to scan.", unreadable.Label.Reason);
+    }
+
     [Fact]
     public async Task Unreadable_folder_is_marked_and_scan_continues()
     {
@@ -412,10 +487,11 @@ public class DirectoryWalkerTests
     }
 
     private static async Task<ScanSession> ScanAsync(FakeDrive drive, ILabeler? labeler = null,
-        long? expectedBytes = null, int parallelism = 4)
+        long? expectedBytes = null, int parallelism = 4, IReadOnlyList<string>? neverScan = null)
     {
         var walker = new DirectoryWalker(drive, labeler ?? new StubLabeler());
-        var session = walker.Start(new ScanRequest(drive.Root, expectedBytes, parallelism), CancellationToken.None);
+        var session = walker.Start(new ScanRequest(drive.Root, expectedBytes, parallelism) { NeverScan = neverScan ?? [] },
+            CancellationToken.None);
         await session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         return session;
     }

@@ -16,6 +16,12 @@ public sealed partial class TreeRowViewModel : ObservableObject
     public const double ShareMaxWidth = 60;
     private const double IndentPerLevel = 18;
 
+    /// <summary>A folder that wasn't scanned has no known size.</summary>
+    public const string NotScannedSize = "—";
+
+    public const string HoldsNotScannedTip =
+        "Holds a folder you chose never to scan, so it can't be selected as a whole. Open it to pick items inside.";
+
     private readonly ExplorerViewModel _owner;
     private bool _isUpdatingCheck;
 
@@ -45,8 +51,9 @@ public sealed partial class TreeRowViewModel : ObservableObject
 
     public string ExpanderGlyph => Row.IsExpanded ? "\uE70D" : "\uE76C"; // chevron down / right
 
-    /// <summary>System rows (and the space ByteBough couldn't read) are dimmed.</summary>
-    public double TextOpacity => Node is { Label.Kind: LabelKind.System } or { Kind: NodeKind.UnreadableSpace } ? 0.6 : 1;
+    /// <summary>System rows, folders that weren't scanned and the space ByteBough couldn't read are dimmed.</summary>
+    public double TextOpacity =>
+        Node is { Label.Kind: LabelKind.System } or { Kind: NodeKind.UnreadableSpace } or { NotScanned: true } ? 0.6 : 1;
 
     public LabelKind ChipKind => Node?.Label.Kind ?? LabelKind.Unknown;
 
@@ -63,6 +70,10 @@ public sealed partial class TreeRowViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string SizeText { get; set; } = "";
+
+    /// <summary>For a folder that wasn't scanned, why its size shows "—".</summary>
+    [ObservableProperty]
+    public partial string? SizeToolTip { get; set; }
 
     [ObservableProperty]
     public partial double ShareWidth { get; set; }
@@ -99,7 +110,8 @@ public sealed partial class TreeRowViewModel : ObservableObject
     {
         var node = Node;
         long size = node?.SizeOnDisk ?? Row.HiddenSize;
-        SizeText = ByteSize.Format(size);
+        SizeText = node is { NotScanned: true } ? NotScannedSize : ByteSize.Format(size);
+        SizeToolTip = node is { NotScanned: true } ? node.Label.Reason : null;
 
         long parentSize = IsRoot ? size : node?.Parent?.SizeOnDisk ?? 0;
         ShareWidth = node is not null && parentSize > 0 ? Math.Round(ShareMaxWidth * size / parentSize) : 0;
@@ -138,6 +150,8 @@ public sealed partial class TreeRowViewModel : ObservableObject
         { Kind: NodeKind.UnreadableSpace } or { Label.Kind: LabelKind.System } => "System items can't be selected.",
         { ContainsSystem: true } => "Holds files or folders Windows needs, so it can't be selected as a whole. Open it to pick items inside.",
         { CouldNotRead: true } => "ByteBough couldn't read this folder, so it can't be selected.",
+        { NotScanned: true } => node.Label.Reason,
+        { HoldsNotScanned: true } => HoldsNotScannedTip,
         _ when !node.Label.Selectable => "This item can't be selected.",
         _ when coveredByFolder => "Included because the folder it's in is selected.",
         _ => null,

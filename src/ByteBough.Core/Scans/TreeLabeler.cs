@@ -20,7 +20,12 @@ public static class TreeLabeler
         while (pending.TryPop(out var node))
         {
             node.ClearContainsSystem();
-            node.Label = node.Kind == NodeKind.UnreadableSpace ? DirectoryWalker.UnreadableSpaceLabel : labeler.LabelFor(node);
+            node.Label = node switch
+            {
+                { Kind: NodeKind.UnreadableSpace } => DirectoryWalker.UnreadableSpaceLabelFor(skippedFolders: node.Parent?.HoldsNotScanned == true),
+                { NotScanned: true } => DirectoryWalker.NotScannedLabel,
+                _ => labeler.LabelFor(node),
+            };
             if (node.Label.Kind == LabelKind.System || node.Label.Protected)
             {
                 node.MarkAncestorsContainSystem();

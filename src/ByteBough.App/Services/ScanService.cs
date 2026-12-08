@@ -47,7 +47,8 @@ public sealed class ScanService(
             var labeler = await Task.Run(BuildLabeler);
             var tryFast = settings.Current.FastScan && target.Drive is not null;
             IFileSystemScanner scanner = tryFast ? fastScanner : standardScanner;
-            var session = scanner.Start(ScanRequest.For(target.Path, target.Drive), labeler, cancel.Token);
+            var request = ScanRequest.For(target.Path, target.Drive) with { NeverScan = settings.Current.NeverScan };
+            var session = scanner.Start(request, labeler, cancel.Token);
             Running = session;
             RunningTriesFast = tryFast;
             appState.CurrentSession = session;

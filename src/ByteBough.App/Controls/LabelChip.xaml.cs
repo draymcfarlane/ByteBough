@@ -53,7 +53,7 @@ public sealed partial class LabelChip : UserControl
     {
         var (back, fore) = Kind switch
         {
-            LabelKind.System => SystemColors,
+            LabelKind.System or LabelKind.NotScanned => SystemColors,
             LabelKind.Cache or LabelKind.Temp => SafeColors,
             LabelKind.InstalledApps or LabelKind.AppOwned => AppColors,
             LabelKind.Duplicate => DuplicateColors,

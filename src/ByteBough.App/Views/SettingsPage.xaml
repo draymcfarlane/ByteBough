@@ -1,7 +1,8 @@
 <Page
     x:Class="ByteBough.App.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:ByteBough.App.ViewModels">
 
     <ScrollViewer>
         <StackPanel
@@ -35,6 +36,57 @@
                                 TextWrapping="Wrap" />
                         </StackPanel>
                     </CheckBox>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock FontWeight="SemiBold" Text="Never scan these folders" />
+                        <Border
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock
+                                    Padding="12,8"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="None. Scans include every folder."
+                                    Visibility="{x:Bind ViewModel.HasNoNeverScan, Mode=OneWay}" />
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.NeverScan}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:NeverScanFolderViewModel">
+                                            <Grid
+                                                Padding="12,4"
+                                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                ColumnSpacing="10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="Cascadia Mono, Consolas"
+                                                    FontSize="12"
+                                                    Text="{x:Bind Path}"
+                                                    TextWrapping="Wrap" />
+                                                <Button
+                                                    Grid.Column="1"
+                                                    AutomationProperties.Name="{x:Bind RemoveLabel}"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Command="{x:Bind RemoveCommand}"
+                                                    Content="Remove"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <Button Command="{x:Bind ViewModel.AddNeverScanCommand}" Content="Add folder…" />
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Takes effect next time you scan." />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

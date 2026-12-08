@@ -181,7 +181,8 @@
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center"
                                 Opacity="{x:Bind TextOpacity}"
-                                Text="{x:Bind SizeText, Mode=OneWay}" />
+                                Text="{x:Bind SizeText, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind SizeToolTip, Mode=OneWay}" />
 
                             <Grid
                                 Grid.Column="3"

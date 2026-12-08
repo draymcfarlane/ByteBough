@@ -5,10 +5,11 @@ namespace ByteBough.Core.Tests.Fakes;
 /// <summary>Scans a <see cref="FakeDrive"/> to the end and finds nodes in the result.</summary>
 internal static class TestScan
 {
-    public static async Task<ScanNode> RootOf(FakeDrive drive, ILabeler? labeler = null, long? expectedBytes = null)
+    public static async Task<ScanNode> RootOf(FakeDrive drive, ILabeler? labeler = null, long? expectedBytes = null,
+        IReadOnlyList<string>? neverScan = null)
     {
         var session = new DirectoryWalker(drive, labeler ?? new StubLabeler())
-            .Start(new ScanRequest(drive.Root, expectedBytes, 4), CancellationToken.None);
+            .Start(new ScanRequest(drive.Root, expectedBytes, 4) { NeverScan = neverScan ?? [] }, CancellationToken.None);
         await session.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         return session.Root;
     }

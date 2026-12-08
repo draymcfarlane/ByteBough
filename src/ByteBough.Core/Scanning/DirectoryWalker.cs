@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using ByteBough.Core.Labels;
+using ByteBough.Core.Paths;
 
 namespace ByteBough.Core.Scanning;
 
@@ -20,6 +21,22 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
         "Used space ByteBough couldn't list, such as restore points, file system data and folders only "
             + "administrators can open. Windows manages it.",
         Selectable: false);
+
+    private static readonly Label UnreadableSpaceWithSkippedLabel = UnreadableSpaceLabel with
+    {
+        Reason = UnreadableSpaceLabel.Reason + " It also includes folders you chose never to scan.",
+    };
+
+    /// <summary>A folder from Settings' "Never scan these folders": listed, never read.</summary>
+    internal static readonly Label NotScannedLabel = new(
+        LabelKind.NotScanned,
+        "Not scanned",
+        "You chose never to scan this folder. You can change this in Settings → Scanning.",
+        Selectable: false);
+
+    /// <summary>The "Space ByteBough couldn't read" label; its why also mentions skipped folders when there were any.</summary>
+    internal static Label UnreadableSpaceLabelFor(bool skippedFolders) =>
+        skippedFolders ? UnreadableSpaceWithSkippedLabel : UnreadableSpaceLabel;
 
     /// <summary>A standard scan: this walker's reader, folder by folder.</summary>
     public ScanSession Start(ScanRequest request, CancellationToken cancellationToken) =>
@@ -97,6 +114,9 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
         private readonly Channel<ScanNode> _queue = Channel.CreateUnbounded<ScanNode>();
         private readonly FileIdSet _seenFileIds = new();
 
+        // "Never scan these folders", without trailing backslashes; matched ignoring case.
+        private readonly HashSet<string> _neverScan;
+
         // Folders queued or being read. When it reaches zero the whole tree has been read.
         private int _outstanding;
 
@@ -107,6 +127,9 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
             _session = session;
             _cancel = cancel;
             _stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            _neverScan = new HashSet<string>(
+                session.Request.NeverScan.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().TrimEnd('\\')),
+                StringComparer.OrdinalIgnoreCase);
         }
 
         public async Task<ScanOutcome> RunAsync()
@@ -228,14 +251,22 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
                 {
                     folders++;
                     linkedTo = FolderAboveWithId(folder, entry.FileId);
-                    if (ShouldEnter(entry) && linkedTo is null)
+                    if (IsNeverScan(path, entry.Name))
+                    {
+                        // Listed, never read: its size stays 0 and nothing above it can be ticked as a whole.
+                        child.NotScanned = true;
+                        child.MarkAncestorsHoldNotScanned();
+                    }
+                    else if (ShouldEnter(entry) && linkedTo is null)
                     {
                         (subfolders ??= []).Add(child);
                     }
                 }
 
                 // Labeled after its parent (which was labeled when it was found) and before its own children.
-                child.Label = linkedTo is null ? _labeler.LabelFor(child) : LinkedFolderLabel(linkedTo);
+                child.Label = child.NotScanned ? NotScannedLabel
+                    : linkedTo is null ? _labeler.LabelFor(child)
+                    : LinkedFolderLabel(linkedTo);
                 if (child.Label.Kind == LabelKind.System || child.Label.Protected)
                 {
                     child.MarkAncestorsContainSystem();
@@ -297,6 +328,10 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
             $"Windows also shows {shown.FullPath} here. ByteBough counts it there, and leaves this link alone.",
             Selectable: false);
 
+        /// <summary>True when the folder <paramref name="name"/> in <paramref name="folderPath"/> is on the never-scan list.</summary>
+        private bool IsNeverScan(string folderPath, string name) =>
+            _neverScan.Count > 0 && _neverScan.Contains(WinPath.Combine(folderPath, name));
+
         /// <summary>
         /// Junctions and symbolic links are listed but not entered: they point at space that's counted
         /// elsewhere (or at their own parent, which would loop forever). Cloud folders are real folders.
@@ -315,7 +350,7 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
             var missing = expected - root.SizeOnDisk;
             var node = new ScanNode(UnreadableSpaceName, root, NodeKind.UnreadableSpace, FileAttributes.None, DateTime.MinValue)
             {
-                Label = UnreadableSpaceLabel,
+                Label = UnreadableSpaceLabelFor(skippedFolders: root.HoldsNotScanned),
             };
             node.SetOwnSize(missing, missing);
             node.MarkAncestorsContainSystem();

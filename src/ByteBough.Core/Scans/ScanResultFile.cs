@@ -20,11 +20,15 @@ public sealed record ScanResultHeader(int FormatVersion, string RootPath, DateTi
 /// </remarks>
 public static class ScanResultFile
 {
-    /// <summary>Version 2 added each item's last-opened date. Version 1 files still open (last opened = last changed).</summary>
-    public const int CurrentVersion = 2;
+    /// <summary>
+    /// Version 3 keeps folders the user chose never to scan. Version 2 added each item's last-opened date. Older
+    /// files still open (version 1: last opened = last changed).
+    /// </summary>
+    public const int CurrentVersion = 3;
 
     private const uint EndMarker = 0x444E4542; // "BEND"
     private const byte CouldNotReadFlag = 1;
+    private const byte NotScannedFlag = 2; // version 3 and later
     private const int BufferSize = 1 << 16;
 
     private static ReadOnlySpan<byte> Magic => "BBSCAN"u8;
@@ -57,7 +61,13 @@ public static class ScanResultFile
             var children = node.Children;
             writer.Write(node.Name);
             writer.Write((byte)node.Kind);
-            writer.Write(node.CouldNotRead ? CouldNotReadFlag : (byte)0);
+            var flags = node.CouldNotRead ? CouldNotReadFlag : (byte)0;
+            if (formatVersion >= 3 && node.NotScanned)
+            {
+                flags |= NotScannedFlag;
+            }
+
+            writer.Write(flags);
             writer.Write((int)node.Attributes);
             writer.Write(node.LastWriteUtc.Ticks);
             if (formatVersion >= 2)
@@ -188,9 +198,17 @@ public static class ScanResultFile
         var node = new ScanNode(name, parent, kind, attributes, lastWriteUtc, lastAccessUtc)
         {
             CouldNotRead = (flags & CouldNotReadFlag) != 0,
+            NotScanned = version >= 3 && (flags & NotScannedFlag) != 0,
         };
         node.SetOwnSize(sizeOnDisk, logicalSize);
         node.SetCounts(files, folders);
+
+        // Not saved: worked out again from the folders that weren't scanned.
+        if (node.NotScanned)
+        {
+            node.MarkAncestorsHoldNotScanned();
+        }
+
         return node;
     }
 
