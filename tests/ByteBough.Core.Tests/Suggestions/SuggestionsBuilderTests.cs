@@ -267,4 +267,42 @@ public class SuggestionsBuilderTests
         Assert.Equal(first.CouldFree, again.CouldFree);
         Assert.Equal(LabelKind.LikelyVersion, _c.Node(@"Users\you\Documents\report_v1.docx").Label.Kind);
     }
+
+    // Ticking both rows would otherwise remove every copy, though the Duplicates row says one is kept.
+    [Fact]
+    public async Task A_kept_duplicate_is_not_offered_as_an_older_version()
+    {
+        _c.Add(@"Users\you\Documents\resume.pdf", MB, daysOld: 30);
+        _c.Add(@"Users\you\Documents\resume (1).pdf", MB, daysOld: 3);
+        _c.Add(@"Users\you\Documents\cv.pdf", MB, daysOld: 40);
+        await _c.ScanAsync();
+
+        var result = _c.Build(duplicates: [_c.Duplicate(@"Users\you\Documents\resume.pdf", @"Users\you\Documents\cv.pdf")]);
+
+        var kept = _c.Node(@"Users\you\Documents\resume.pdf");
+        Assert.Equal([SuggestionKind.Duplicates], result.Groups.Select(g => g.Kind));
+        Assert.DoesNotContain(kept, result.Labels.Keys);
+    }
+
+    [Fact]
+    public async Task An_old_download_that_is_or_holds_a_kept_duplicate_is_not_offered()
+    {
+        _c.Add(@"Users\you\Downloads\notes.zip", MB, daysOld: 600);
+        _c.Add(@"Users\you\Desktop\notes.zip", MB);
+        _c.Add(@"Users\you\Downloads\old-project\disk.iso", 10 * MB, daysOld: 600);
+        _c.Add(@"Users\you\Documents\disk.iso", 10 * MB);
+        _c.Add(@"Users\you\Downloads\other.pdf", MB, daysOld: 600);
+        await _c.ScanAsync();
+
+        var result = _c.Build(duplicates:
+        [
+            _c.Duplicate(@"Users\you\Downloads\notes.zip", @"Users\you\Desktop\notes.zip"),
+            _c.Duplicate(@"Users\you\Downloads\old-project\disk.iso", @"Users\you\Documents\disk.iso"),
+        ]);
+
+        var old = Assert.Single(result.Groups, g => g.Kind == SuggestionKind.OldDownloads);
+        var item = Assert.Single(old.Items);
+        Assert.Equal("1 file", item.Title);
+        Assert.Equal([_c.Node(@"Users\you\Downloads\other.pdf")], item.Nodes);
+    }
 }

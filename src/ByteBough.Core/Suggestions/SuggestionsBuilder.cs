@@ -26,18 +26,22 @@ public static class SuggestionsBuilder
         var groups = new List<SuggestionGroup>();
         var verb = inputs.LastAccessTracked ? "opened" : "changed";
 
+        // The copies Duplicates rows keep, and the folders holding them. Later groups leave these out:
+        // ticking both rows would otherwise remove every copy, though the Duplicates row says one is kept.
+        var kept = new HashSet<ScanNode>(ReferenceEqualityComparer.Instance);
+
         // Labels go on in this order and the first one wins: a duplicate is the surest call.
         AddGroup(groups, SuggestionKind.SafeCaches, "Safe caches", "Apps rebuild these when needed", SafeCaches(root, inputs));
         if (inputs.Duplicates is { } duplicates)
         {
             AddGroup(groups, SuggestionKind.Duplicates, "Duplicates", "Exact copies, matched by file contents",
-                Duplicates(duplicates, inputs.Folders, labels));
+                Duplicates(duplicates, inputs.Folders, labels, kept));
         }
 
         AddGroup(groups, SuggestionKind.LikelyVersions, "Likely versions", "Guessed from names and dates. Check before removing",
-            LikelyVersions(root, inputs.NowUtc, labels));
+            LikelyVersions(root, inputs.NowUtc, labels, kept));
         AddGroup(groups, SuggestionKind.OldDownloads, "Old downloads", $"In Downloads and not {verb} in over a year",
-            OldDownloads(root, inputs, verb, labels));
+            OldDownloads(root, inputs, verb, labels, kept));
 
         var suggested = groups.SelectMany(g => g.Items).SelectMany(i => i.Nodes).ToList();
         var couldFree = SuggestionNodes.SizeOf(suggested);
@@ -113,7 +117,7 @@ public static class SuggestionsBuilder
     }
 
     private static List<SuggestionItem> Duplicates(IReadOnlyList<DuplicateGroup> groups, KnownFolders folders,
-        Dictionary<ScanNode, Label> labels)
+        Dictionary<ScanNode, Label> labels, HashSet<ScanNode> kept)
     {
         var items = new List<SuggestionItem>();
         foreach (var group in groups)
@@ -129,7 +133,7 @@ public static class SuggestionsBuilder
 
             // "Keeping Pictures\2026 · removing 2 copies in Downloads" when every folder holds several copies;
             // otherwise each copy is named: "Keeping Downloads\a.iso · removing Desktop\a (1).iso".
-            var kept = Relative(byFolder.All(f => f.Count() > 1) ? FolderOf(keep) : keep.FullPath, folders);
+            var keptText = Relative(byFolder.All(f => f.Count() > 1) ? FolderOf(keep) : keep.FullPath, folders);
             var places = byFolder
                 .Select(f => f.Count() == 1 ? Relative(f.Single().FullPath, folders) : $"{f.Count()} copies in {Relative(f.Key, folders)}")
                 .ToList();
@@ -137,8 +141,12 @@ public static class SuggestionsBuilder
                 ? $"{string.Join(", ", places.Take(RemovalPlacesNamed))} and {places.Count - RemovalPlacesNamed} more"
                 : string.Join(", ", places);
 
-            items.Add(new SuggestionItem($"{keep.Name} ({nodes.Count + 1} copies)", $"Keeping {kept} · removing {removing}",
+            items.Add(new SuggestionItem($"{keep.Name} ({nodes.Count + 1} copies)", $"Keeping {keptText} · removing {removing}",
                 nodes, SuggestionNodes.SizeOf(nodes)));
+            for (var node = keep; node is not null; node = node.Parent)
+            {
+                kept.Add(node);
+            }
 
             var reason = $"Same contents as {Relative(keep.FullPath, folders)}, which is kept.";
             foreach (var node in nodes)
@@ -150,12 +158,13 @@ public static class SuggestionsBuilder
         return LargestFirst(items);
     }
 
-    private static List<SuggestionItem> LikelyVersions(ScanNode root, DateTime nowUtc, Dictionary<ScanNode, Label> labels)
+    private static List<SuggestionItem> LikelyVersions(ScanNode root, DateTime nowUtc, Dictionary<ScanNode, Label> labels,
+        HashSet<ScanNode> kept)
     {
         var items = new List<SuggestionItem>();
         foreach (var group in VersionGrouper.Find(root))
         {
-            var nodes = Selectable(group.Older);
+            var nodes = Selectable(group.Older.Where(n => !kept.Contains(n)));
             if (nodes.Count == 0)
             {
                 continue;
@@ -182,12 +191,12 @@ public static class SuggestionsBuilder
     }
 
     private static List<SuggestionItem> OldDownloads(ScanNode root, SuggestionInputs inputs, string verb,
-        Dictionary<ScanNode, Label> labels)
+        Dictionary<ScanNode, Label> labels, HashSet<ScanNode> kept)
     {
         var old = OldDownloadsFinder.Find(root, inputs.Folders, inputs.Apps, inputs.NowUtc, inputs.LastAccessTracked);
         var items = new List<SuggestionItem>();
 
-        var installers = Selectable(old.Installers);
+        var installers = Selectable(old.Installers.Where(n => !kept.Contains(n)));
         if (installers.Count > 0)
         {
             var title = installers.Count == 1
@@ -203,7 +212,7 @@ public static class SuggestionsBuilder
             }
         }
 
-        var other = Selectable(old.OtherOld);
+        var other = Selectable(old.OtherOld.Where(n => !kept.Contains(n)));
         if (other.Count > 0)
         {
             var count = $"{CountFormat.Full(other.Count)} {(installers.Count > 0 ? "other " : "")}{(other.Count == 1 ? "file" : "files")}";
