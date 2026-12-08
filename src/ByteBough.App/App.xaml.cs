@@ -54,6 +54,8 @@ public partial class App : Application
         services.AddSingleton(_ => new ScanResultsStore(SettingsService.AppDataFolder));
         services.AddSingleton<FolderLocationInfo>();
         services.AddSingleton<IFolderPicker, FolderPickerService>();
+        services.AddSingleton<ISaveFilePicker, SaveFilePickerService>();
+        services.AddSingleton<DialogService>();
         services.AddSingleton<IDriveProvider, DriveProvider>();
         services.AddSingleton<IInstalledAppsProvider, RegistryInstalledAppsProvider>();
         services.AddSingleton<KnownFoldersProvider>();
@@ -87,6 +89,7 @@ public partial class App : Application
         services.AddTransient<SuggestionsViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<CleanupResultViewModel>();
+        services.AddTransient<HistoryViewModel>();
 
         return services.BuildServiceProvider();
     }

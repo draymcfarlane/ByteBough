@@ -13,7 +13,13 @@ public enum CleanupDestination
 public sealed record CleanupItem(string Title, IReadOnlyList<ScanNode> Nodes, long Size);
 
 /// <summary>What to clean and where to. Executors act on one only after the second confirmation.</summary>
-public sealed record CleanupPlan(IReadOnlyList<CleanupItem> Items, CleanupDestination Destination, string? Folder);
+public sealed record CleanupPlan(IReadOnlyList<CleanupItem> Items, CleanupDestination Destination, string? Folder)
+{
+    /// <summary>The clean-up's id in the log: every line it writes, skipped items included, is one row in History.</summary>
+    public string Batch { get; init; } = NewBatch();
+
+    public static string NewBatch() => Guid.NewGuid().ToString("N");
+}
 
 /// <summary>Why the review dialog flags an item before anything happens.</summary>
 public enum PrecheckProblem

@@ -167,6 +167,10 @@
                         Padding="16,10"
                         Command="{x:Bind ViewModel.OpenCommand}"
                         Content="{x:Bind ViewModel.OpenText, Mode=OneWay}" />
+                    <Button
+                        Padding="16,10"
+                        Command="{x:Bind ViewModel.ViewInHistoryCommand}"
+                        Content="View in History" />
                 </StackPanel>
             </StackPanel>
         </Grid>

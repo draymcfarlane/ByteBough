@@ -140,12 +140,16 @@ public class RecycleBinExecutorTests
         File.Delete(gone);
         var log = new CleanupLog(logs.Root);
 
-        var outcomes = await RunAsync(Plan(root, $"{name}-gone.txt", $"{name}.txt"), log);
+        var plan = Plan(root, $"{name}-gone.txt", $"{name}.txt");
+
+        var outcomes = await RunAsync(plan, log);
 
         var entries = log.ReadAll();
         Assert.Equal(outcomes.Select(o => (o.Path, o.Kind.ToString())), entries.Select(e => (e.Path, e.Result)));
         Assert.All(entries, e => Assert.Equal("recycle", e.Action));
-        Assert.Single(entries.Select(e => e.Batch).Distinct());
+        Assert.All(entries, e => Assert.Equal(plan.Batch, e.Batch));
+        Assert.Equal([$"{name}-gone.txt", $"{name}.txt"], entries.Select(e => e.Title));
+        Assert.All(entries, e => Assert.Null(e.Folder));
     }
 
     [Fact]

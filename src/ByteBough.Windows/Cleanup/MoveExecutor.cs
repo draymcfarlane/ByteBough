@@ -34,7 +34,7 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
     private List<ItemOutcome> Run(CleanupPlan plan, string folder, IProgress<CleanupProgress> progress, CancellationToken ct)
     {
         var work = plan.Items.SelectMany(item => item.Nodes.Select(node => (Item: item, Node: node))).ToList();
-        var batch = Guid.NewGuid().ToString("N");
+        var batch = plan.Batch;
 
         // Safety rule 5: no clean-up without its log. If the log can't be written, nothing is touched.
         try
@@ -59,7 +59,7 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
 
             try
             {
-                log.Append(CleanupLogEntry.For(outcome, batch, CleanupDestination.Folder, DateTime.UtcNow));
+                log.Append(CleanupLogEntry.For(outcome, batch, CleanupDestination.Folder, folder, DateTime.UtcNow));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

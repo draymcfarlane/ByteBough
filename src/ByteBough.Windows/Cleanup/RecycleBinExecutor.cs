@@ -66,7 +66,7 @@ public sealed class RecycleBinExecutor(CleanupLock cleanupLock, CleanupLog log) 
     {
         var work = plan.Items.SelectMany(item => item.Nodes.Select(node => (Item: item, Node: node))).ToList();
         var outcomes = new List<ItemOutcome>(work.Count);
-        var batch = Guid.NewGuid().ToString("N");
+        var batch = plan.Batch;
 
         // Safety rule 5: no clean-up without its log. If the log can't be written, nothing is touched.
         string? stopped = null;
@@ -93,7 +93,7 @@ public sealed class RecycleBinExecutor(CleanupLock cleanupLock, CleanupLog log) 
             {
                 try
                 {
-                    log.Append(CleanupLogEntry.For(outcome, batch, CleanupDestination.RecycleBin, DateTime.UtcNow));
+                    log.Append(CleanupLogEntry.For(outcome, batch, CleanupDestination.RecycleBin, null, DateTime.UtcNow));
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {

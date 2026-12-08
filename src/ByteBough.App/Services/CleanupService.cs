@@ -11,8 +11,8 @@ namespace ByteBough.App.Services;
 /// <summary>The scan's drive on the Result page: "C: Windows", 64 GB free → 74.7 GB free.</summary>
 public sealed record DriveBar(string Drive, string Label, long TotalBytes, long FreeBefore, long FreeAfter);
 
-/// <summary>What a clean-up did, for the Result page.</summary>
-public sealed record CleanupReport(CleanupDestination Destination, string? Folder, string Drive, CleanupSummary Summary, DriveBar? Bar);
+/// <summary>What a clean-up did, for the Result page. <paramref name="Batch"/> is its row in History.</summary>
+public sealed record CleanupReport(string Batch, CleanupDestination Destination, string? Folder, string Drive, CleanupSummary Summary, DriveBar? Bar);
 
 /// <summary>
 /// Runs a clean-up the user confirmed twice: the pre-checks, then the Recycle Bin or move executor, then brings the
@@ -67,10 +67,12 @@ public sealed partial class CleanupService(
             ICleanupExecutor executor = destination == CleanupDestination.RecycleBin
                 ? new RecycleBinExecutor(cleanupLock, log)
                 : new MoveExecutor(volumes, cleanupLock, log);
+            // Everything this clean-up logs, skipped items too, shares one batch: one row in History.
+            var batch = CleanupPlan.NewBatch();
             var done = acting.Count > 0
-                ? await executor.RunAsync(new CleanupPlan(acting, destination, folder), progress, ct)
+                ? await executor.RunAsync(new CleanupPlan(acting, destination, folder) { Batch = batch }, progress, ct)
                 : [];
-            var skipped = await Task.Run(() => LogSkips(ticked, prechecks, destination));
+            var skipped = await Task.Run(() => LogSkips(batch, ticked, prechecks, destination, folder));
 
             UpdateScan(session, done);
             var summary = CleanupSummary.From(ticked, [.. done, .. skipped]);
@@ -79,7 +81,7 @@ public sealed partial class CleanupService(
                 : await FreeBytesAsync(root);
             var bar = await BarAsync(root, drive, freeBefore, freeAfter);
 
-            LastReport = new CleanupReport(destination, folder, drive, summary, bar);
+            LastReport = new CleanupReport(batch, destination, folder, drive, summary, bar);
             await ResaveAsync(session);
             return LastReport;
         }
@@ -90,9 +92,9 @@ public sealed partial class CleanupService(
     }
 
     /// <summary>Items still ticked with a problem are left alone; each is still written to the log (safety rule 5).</summary>
-    private List<ItemOutcome> LogSkips(IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks, CleanupDestination destination)
+    private List<ItemOutcome> LogSkips(string batch, IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks,
+        CleanupDestination destination, string? folder)
     {
-        var batch = Guid.NewGuid().ToString("N");
         var skipped = new List<ItemOutcome>();
         foreach (var check in prechecks.Where(p => p.Problem != PrecheckProblem.None && ticked.Any(t => ReferenceEquals(t, p.Item))))
         {
@@ -102,7 +104,7 @@ public sealed partial class CleanupService(
                 skipped.Add(outcome);
                 try
                 {
-                    log.Append(CleanupLogEntry.For(outcome, batch, destination, DateTime.UtcNow));
+                    log.Append(CleanupLogEntry.For(outcome, batch, destination, folder, DateTime.UtcNow));
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {

@@ -36,9 +36,10 @@ public sealed class NavigationService
     /// <summary>The screen showing now.</summary>
     public string? CurrentPageKey { get; private set; }
 
-    public void Navigate(string pageKey)
+    /// <param name="parameter">Passed to the page, such as the clean-up History opens with (View in History).</param>
+    public void Navigate(string pageKey, object? parameter = null)
     {
-        if (_frame is null || pageKey == CurrentPageKey)
+        if (_frame is null || (pageKey == CurrentPageKey && parameter is null))
         {
             return;
         }
@@ -56,7 +57,7 @@ public sealed class NavigationService
                 _frame.Navigate(typeof(SuggestionsPage));
                 break;
             case PageKeys.History:
-                _frame.Navigate(typeof(PlaceholderPage), new PlaceholderInfo("History", "Arrives in Phase 3."));
+                _frame.Navigate(typeof(HistoryPage), parameter);
                 break;
             case PageKeys.Settings:
                 _frame.Navigate(typeof(SettingsPage));

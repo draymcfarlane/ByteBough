@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using ByteBough.App.Services;
 using ByteBough.Core.Cleanup;
 using ByteBough.Core.Formatting;
@@ -22,7 +21,6 @@ public sealed record CleanupResultRow(string Title, string Chip, OutcomeTone Ton
 
 /// <summary>
 /// The Result page (design 6): what was freed or moved, the drive before and after, and a chip for every item.
-/// "View in History" waits for Phase 3 (call 20).
 /// </summary>
 public sealed partial class CleanupResultViewModel(CleanupService cleanups, NavigationService navigation) : ObservableObject
 {
@@ -120,17 +118,12 @@ public sealed partial class CleanupResultViewModel(CleanupService cleanups, Navi
             return;
         }
 
-        var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-        start.ArgumentList.Add(_report.Destination == CleanupDestination.RecycleBin ? "shell:RecycleBinFolder" : _report.Folder ?? "");
-        try
-        {
-            Process.Start(start);
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            // File Explorer didn't start; nothing else to do.
-        }
+        FileExplorer.Open(_report.Destination == CleanupDestination.RecycleBin ? FileExplorer.RecycleBin : _report.Folder ?? "");
     }
+
+    /// <summary>Opens History with this clean-up's row open (call 17).</summary>
+    [RelayCommand]
+    private void ViewInHistory() => navigation.Navigate(PageKeys.History, _report?.Batch);
 
     private static OutcomeTone ToneOf(OutcomeKind kind) => kind switch
     {

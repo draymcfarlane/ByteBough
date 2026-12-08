@@ -366,14 +366,18 @@ public class MoveExecutorTests
         File.Delete(gone);
         var log = new CleanupLog(logs.Root);
 
-        await RunAsync(MovePlan(root, moved, $"{name}-gone.txt", $"{name}.txt"), log, new OtherDrive(long.MaxValue, moved));
+        var plan = MovePlan(root, moved, $"{name}-gone.txt", $"{name}.txt");
+
+        await RunAsync(plan, log, new OtherDrive(long.MaxValue, moved));
 
         var entries = log.ReadAll();
         Assert.Equal(["NotFound", "Moved"], entries.Select(e => e.Result));
         Assert.All(entries, e => Assert.Equal("move", e.Action));
         Assert.Equal([gone, file], entries.Select(e => e.Path));
         Assert.Equal([null, Path.Combine(moved, $"{name}.txt")], entries.Select(e => e.To));
-        Assert.Single(entries.Select(e => e.Batch).Distinct());
+        Assert.All(entries, e => Assert.Equal(plan.Batch, e.Batch));
+        Assert.Equal([$"{name}-gone.txt", $"{name}.txt"], entries.Select(e => e.Title));
+        Assert.All(entries, e => Assert.Equal(moved, e.Folder));
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using ByteBough.Core.Cleanup;
+using ByteBough.Core.Labels;
+using ByteBough.Core.Scanning;
 using ByteBough.Core.Tests.Fakes;
 
 namespace ByteBough.Core.Tests.Cleanup;
@@ -74,14 +76,57 @@ public class CleanupLogTests
     {
         var item = new CleanupItem("a.zip", [], 100);
 
-        var recycled = CleanupLogEntry.For(new ItemOutcome(item, @"C:\a.zip", OutcomeKind.Recycled, 100), "b", CleanupDestination.RecycleBin, Ten);
+        var recycled = CleanupLogEntry.For(
+            new ItemOutcome(item, @"C:\a.zip", OutcomeKind.Recycled, 100), "b", CleanupDestination.RecycleBin, null, Ten);
         var moved = CleanupLogEntry.For(
-            new ItemOutcome(item, @"C:\a.zip", OutcomeKind.Moved, 100, @"E:\Archive\a (2).zip"), "b", CleanupDestination.Folder, Ten);
+            new ItemOutcome(item, @"C:\a.zip", OutcomeKind.Moved, 100, @"E:\Archive\a (2).zip"), "b", CleanupDestination.Folder, @"E:\Archive", Ten);
         var inUse = CleanupLogEntry.For(
-            new ItemOutcome(item, @"C:\a.zip", OutcomeKind.InUse, 100, Detail: "Open in 7-Zip"), "b", CleanupDestination.RecycleBin, Ten);
+            new ItemOutcome(item, @"C:\a.zip", OutcomeKind.InUse, 100, Detail: "Open in 7-Zip"), "b", CleanupDestination.RecycleBin, null, Ten);
 
-        Assert.Equal(new CleanupLogEntry(Ten, "b", "recycle", @"C:\a.zip", null, 100, "Recycled", null), recycled);
-        Assert.Equal(new CleanupLogEntry(Ten, "b", "move", @"C:\a.zip", @"E:\Archive\a (2).zip", 100, "Moved", null), moved);
-        Assert.Equal(new CleanupLogEntry(Ten, "b", "recycle", @"C:\a.zip", null, 100, "InUse", "Open in 7-Zip"), inUse);
+        Assert.Equal(new CleanupLogEntry(Ten, "b", "recycle", @"C:\a.zip", null, 100, "Recycled", null, "a.zip"), recycled);
+        Assert.Equal(new CleanupLogEntry(Ten, "b", "move", @"C:\a.zip", @"E:\Archive\a (2).zip", 100, "Moved", null, "a.zip",
+            Folder: @"E:\Archive"), moved);
+        Assert.Equal(new CleanupLogEntry(Ten, "b", "recycle", @"C:\a.zip", null, 100, "InUse", "Open in 7-Zip", "a.zip"), inUse);
+    }
+
+    [Fact]
+    public void Title_kind_and_folder_are_logged()
+    {
+        using var temp = new TempFolder();
+        var log = new CleanupLog(temp.Path);
+        var node = new ScanNode("npm-cache", parent: null, NodeKind.Folder, FileAttributes.Directory, default)
+        {
+            Label = new Label(LabelKind.Cache, "Cache · safe", "Apps rebuild these when needed", Selectable: true),
+        };
+        var item = new CleanupItem("npm cache", [node], 100);
+
+        var moved = CleanupLogEntry.For(new ItemOutcome(item, @"C:\x\npm-cache", OutcomeKind.Moved, 100, @"E:\Archive\npm-cache"),
+            "b", CleanupDestination.Folder, @"E:\Archive", Ten);
+        var recycled = CleanupLogEntry.For(new ItemOutcome(item, @"C:\x\npm-cache", OutcomeKind.Recycled, 100),
+            "c", CleanupDestination.RecycleBin, @"E:\Archive", Ten);
+        log.Append(moved);
+        log.Append(recycled);
+
+        Assert.Equal(("npm cache", "Cache", @"E:\Archive"), (moved.Title, moved.Kind, moved.Folder));
+        Assert.Equal(("npm cache", "Cache", (string?)null), (recycled.Title, recycled.Kind, recycled.Folder));
+        Assert.Equal([moved, recycled], log.ReadAll());
+    }
+
+    [Fact]
+    public void Old_lines_without_a_title_still_read()
+    {
+        using var temp = new TempFolder();
+        var log = new CleanupLog(temp.Path);
+
+        // A line as Phase 2 wrote it.
+        File.WriteAllText(log.FilePath,
+            """{"utc":"2026-12-07T10:00:00Z","batch":"b","action":"recycle","path":"C:\\a.zip","size":100,"result":"Recycled"}""" + "\n");
+
+        var entry = Assert.Single(log.ReadAll());
+
+        Assert.Equal(new CleanupLogEntry(Ten, "b", "recycle", @"C:\a.zip", null, 100, "Recycled", null), entry);
+        Assert.Null(entry.Title);
+        Assert.Null(entry.Kind);
+        Assert.Null(entry.Folder);
     }
 }

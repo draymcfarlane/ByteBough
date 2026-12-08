@@ -8,11 +8,18 @@ namespace ByteBough.Core.Cleanup;
 /// One line of the clean-up log: when, which clean-up (<paramref name="Batch"/>), "recycle" or "move", from where,
 /// to where, how big, and what happened (an <see cref="OutcomeKind"/> name).
 /// </summary>
-public sealed record CleanupLogEntry(DateTime Utc, string Batch, string Action, string Path, string? To, long Size, string Result, string? Detail)
+/// <param name="Title">The item's title in the review dialog ("npm cache"). Lines from before Phase 3 have none.</param>
+/// <param name="Kind">The item's label kind (a <see cref="Labels.LabelKind"/> name), for History's titles.</param>
+/// <param name="Folder">The folder a move went to; null for the Recycle Bin.</param>
+public sealed record CleanupLogEntry(DateTime Utc, string Batch, string Action, string Path, string? To, long Size, string Result, string? Detail,
+    string? Title = null, string? Kind = null, string? Folder = null)
 {
-    public static CleanupLogEntry For(ItemOutcome outcome, string batch, CleanupDestination destination, DateTime utc) =>
+    public static CleanupLogEntry For(ItemOutcome outcome, string batch, CleanupDestination destination, string? folder, DateTime utc) =>
         new(utc, batch, destination == CleanupDestination.RecycleBin ? "recycle" : "move",
-            outcome.Path, outcome.NewPath, outcome.Size, outcome.Kind.ToString(), outcome.Detail);
+            outcome.Path, outcome.NewPath, outcome.Size, outcome.Kind.ToString(), outcome.Detail,
+            outcome.Item.Title,
+            outcome.Item.Nodes.Count > 0 ? outcome.Item.Nodes[0].Label.Kind.ToString() : null,
+            destination == CleanupDestination.Folder ? folder : null);
 }
 
 /// <summary>
