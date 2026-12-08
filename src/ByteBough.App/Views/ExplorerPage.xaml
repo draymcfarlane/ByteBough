@@ -345,7 +345,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Selection bar. Clean-up arrives in Phase 2, so its button stays disabled. -->
+            <!-- Selection bar. Clean up… opens the two-step review (designs 5 and 5b). -->
             <Grid
                 Grid.Row="4"
                 Grid.ColumnSpan="2"
@@ -369,8 +369,8 @@
                 <Button
                     Grid.Column="2"
                     Padding="16,10"
+                    Command="{x:Bind ViewModel.CleanUpCommand}"
                     Content="Clean up…"
-                    IsEnabled="False"
                     Style="{StaticResource AccentButtonStyle}" />
             </Grid>
         </Grid>

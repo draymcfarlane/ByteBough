@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using ByteBough.App.Services;
+using ByteBough.Core.Cleanup;
 using ByteBough.Core.Formatting;
 using ByteBough.Core.Scanning;
 using ByteBough.Core.Suggestions;
@@ -27,9 +28,14 @@ public sealed partial class SuggestionFilterViewModel(string text, SuggestionKin
 /// <summary>
 /// The Suggestions screen (design 4): the groups ByteBough found for the scan Explorer shows, with
 /// checkboxes. Nothing is ticked until you tick it (call 6), and the ticks are separate from Explorer's (call 12).
-/// The duplicate search starts when the page opens (call 8). Only reads; Clean up… arrives with the review dialog.
+/// The duplicate search starts when the page opens (call 8). Clean up… opens the two-step clean-up dialog.
 /// </summary>
-public sealed partial class SuggestionsViewModel(AppState appState, NavigationService navigation, SuggestionsService suggestions)
+public sealed partial class SuggestionsViewModel(
+    AppState appState,
+    NavigationService navigation,
+    SuggestionsService suggestions,
+    CleanupFlow cleanupFlow,
+    CleanupService cleanups)
     : ObservableObject
 {
     public const string IntroText = "Nothing is selected until you tick it. System files never show up here.";
@@ -126,6 +132,18 @@ public sealed partial class SuggestionsViewModel(AppState appState, NavigationSe
 
     [RelayCommand]
     private void GoHome() => navigation.Navigate(PageKeys.Home);
+
+    /// <summary>Clean up…: one item per ticked row, in the order they were ticked, into the review dialog.</summary>
+    [RelayCommand(CanExecute = nameof(CanCleanUp))]
+    private async Task CleanUpAsync()
+    {
+        if (_session is not null)
+        {
+            await cleanupFlow.StartAsync(_session, CleanupPlanner.FromTicks(_ticks));
+        }
+    }
+
+    private bool CanCleanUp() => _ticks.Count > 0 && !cleanups.IsRunning;
 
     public void ChooseFilter(SuggestionFilterViewModel chosen)
     {
@@ -337,5 +355,6 @@ public sealed partial class SuggestionsViewModel(AppState appState, NavigationSe
             _ => string.Create(CultureInfo.InvariantCulture, $"{CountFormat.Full(count)} items selected"),
         };
         SelectionDetailText = count > 0 ? $" · {ByteSize.Format(_ticks.TotalSize)}" : "";
+        CleanUpCommand.NotifyCanExecuteChanged();
     }
 }

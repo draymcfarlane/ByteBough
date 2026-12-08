@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using ByteBough.App.Services;
+using ByteBough.Core.Cleanup;
 using ByteBough.Core.Drives;
 using ByteBough.Core.Explorer;
 using ByteBough.Core.Formatting;
@@ -20,10 +21,15 @@ public sealed record Crumb(string Name, ScanNode Node)
 }
 
 /// <summary>
-/// Explorer: the scan as a tree with label chips, and the items ticked for a future clean-up.
-/// Nothing here changes any file; Clean up… stays disabled in Phase 1.
+/// Explorer: the scan as a tree with label chips, and the ticked items. Clean up… opens the two-step clean-up
+/// dialog (CleanupFlow); nothing here changes a file itself.
 /// </summary>
-public sealed partial class ExplorerViewModel(AppState appState, NavigationService navigation, IDriveProvider driveProvider)
+public sealed partial class ExplorerViewModel(
+    AppState appState,
+    NavigationService navigation,
+    IDriveProvider driveProvider,
+    CleanupFlow cleanupFlow,
+    CleanupService cleanups)
     : ObservableObject
 {
     private static readonly TimeSpan LiveRefreshInterval = TimeSpan.FromSeconds(1);
@@ -65,7 +71,7 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
     public partial string SelectionDetailText { get; set; } = " · System items can't be selected";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearSelectionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearSelectionCommand), nameof(CleanUpCommand))]
     public partial bool HasSelection { get; set; }
 
     [ObservableProperty]
@@ -269,6 +275,20 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
         RefreshSelection();
     }
 
+    /// <summary>Clean up…: the ticked items, largest first, into the review dialog.</summary>
+    [RelayCommand(CanExecute = nameof(CanCleanUp))]
+    private async Task CleanUpAsync()
+    {
+        if (_session is not null)
+        {
+            await cleanupFlow.StartAsync(_session, CleanupPlanner.FromSelection(_selection));
+        }
+    }
+
+    // Once the scan has finished: until then sizes are still growing and folders still filling in.
+    private bool CanCleanUp() =>
+        HasSelection && _session is { Completion.IsCompleted: true, Completion.IsFaulted: false } && !cleanups.IsRunning;
+
     [RelayCommand]
     private void GoHome() => navigation.Navigate(PageKeys.Home);
 
@@ -317,6 +337,7 @@ public sealed partial class ExplorerViewModel(AppState appState, NavigationServi
         BuildRows(expanded);
         RefreshChosen();
         UpdateNote();
+        CleanUpCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Re-reads the donut and details card, whose sizes grow while a scan runs.</summary>

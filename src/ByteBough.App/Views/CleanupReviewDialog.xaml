@@ -1,0 +1,210 @@
+<ContentDialog
+    x:Class="ByteBough.App.Views.CleanupReviewDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ByteBough.App.Views"
+    xmlns:vm="using:ByteBough.App.ViewModels"
+    Style="{StaticResource DefaultContentDialogStyle}">
+
+    <!-- Designs 5 and 5b. One dialog with both steps, because WinUI shows one dialog at a time. It draws its own
+         buttons so they sit in the designs' order (Cancel, then Continue). -->
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">700</x:Double>
+        <SolidColorBrush x:Key="ProblemBackgroundBrush" Color="#33F5B95F" />
+        <SolidColorBrush x:Key="ProblemBorderBrush" Color="#66F5B95F" />
+    </ContentDialog.Resources>
+
+    <Grid>
+        <!-- Step 1: what goes, and where. -->
+        <StackPanel
+            Width="592"
+            Spacing="14"
+            Visibility="{x:Bind ViewModel.IsReview, Mode=OneWay}">
+            <StackPanel Spacing="2">
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.Step1Label}" />
+                <TextBlock
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    Text="{x:Bind ViewModel.Step1Title, Mode=OneWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock
+                    FontSize="13"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.Step1Hint}" />
+                <Border
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                    <ScrollViewer MaxHeight="260">
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CleanupItemRowViewModel">
+                                    <Grid
+                                        Padding="12,2"
+                                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox IsChecked="{x:Bind IsChecked, Mode=TwoWay}">
+                                            <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                                        </CheckBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            FontWeight="{x:Bind local:CleanupLook.SizeWeight(HasProblem), Mode=OneWay}"
+                                            Foreground="{x:Bind local:CleanupLook.SizeBrush(HasProblem), Mode=OneWay}"
+                                            Text="{x:Bind SizeText}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <TextBlock FontWeight="SemiBold" Text="{x:Bind ViewModel.WhereTo}" />
+                <RadioButton GroupName="Destination" IsChecked="{x:Bind ViewModel.IsRecycleBin, Mode=TwoWay}">
+                    <TextBlock>
+                        <Run Text="{x:Bind ViewModel.RecycleBinChoice}" /><Run FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ViewModel.RecycleBinChoiceNote}" />
+                    </TextBlock>
+                </RadioButton>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <RadioButton
+                        VerticalAlignment="Center"
+                        Content="{x:Bind ViewModel.FolderChoice}"
+                        GroupName="Destination"
+                        IsChecked="{x:Bind ViewModel.IsFolder, Mode=TwoWay}" />
+                    <Button
+                        VerticalAlignment="Center"
+                        Command="{x:Bind ViewModel.ChooseFolderCommand}"
+                        Content="{x:Bind ViewModel.ChooseFolderText}" />
+                    <TextBlock
+                        MaxWidth="220"
+                        VerticalAlignment="Center"
+                        FontFamily="Consolas"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind ViewModel.Folder, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Problems}" Visibility="{x:Bind ViewModel.HasProblems, Mode=OneWay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CleanupProblemViewModel">
+                        <Grid
+                            Padding="14,10"
+                            Background="{StaticResource ProblemBackgroundBrush}"
+                            BorderBrush="{StaticResource ProblemBorderBrush}"
+                            BorderThickness="1"
+                            ColumnSpacing="14"
+                            CornerRadius="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Foreground="{StaticResource WarningAmberBrush}"
+                                Text="{x:Bind Text}"
+                                TextWrapping="Wrap" />
+                            <Button
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind SkipCommand}"
+                                Content="{x:Bind SkipText}"
+                                Visibility="{x:Bind CanSkip}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel
+                Margin="0,6,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="10">
+                <Button
+                    Padding="16,8"
+                    Click="Cancel_Click"
+                    Content="{x:Bind ViewModel.CancelText}" />
+                <Button
+                    Padding="16,8"
+                    Command="{x:Bind ViewModel.ContinueCommand}"
+                    Content="{x:Bind ViewModel.ContinueText}"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Step 2: the exact action, the second confirmation. -->
+        <StackPanel
+            Width="480"
+            Spacing="14"
+            Visibility="{x:Bind ViewModel.IsConfirm, Mode=OneWay}">
+            <TextBlock
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind ViewModel.Step2Label}" />
+            <TextBlock
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="{x:Bind ViewModel.ConfirmTitle, Mode=OneWay}"
+                TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind ViewModel.ConfirmBody, Mode=OneWay}" TextWrapping="Wrap" />
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind ViewModel.ConfirmNote}"
+                TextWrapping="Wrap" />
+            <StackPanel
+                Margin="0,6,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="10">
+                <Button
+                    Padding="16,8"
+                    Command="{x:Bind ViewModel.BackCommand}"
+                    Content="{x:Bind ViewModel.BackText}" />
+                <Button
+                    Padding="16,8"
+                    Command="{x:Bind ViewModel.ConfirmCommand}"
+                    Content="{x:Bind ViewModel.ConfirmButtonText, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- While it runs. Items already done stay done if you cancel. -->
+        <StackPanel
+            Width="480"
+            Spacing="14"
+            Visibility="{x:Bind ViewModel.IsRunning, Mode=OneWay}">
+            <TextBlock
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="{x:Bind ViewModel.ConfirmTitle, Mode=OneWay}"
+                TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+            <ProgressBar Maximum="100" Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" />
+            <Button
+                Margin="0,6,0,0"
+                Padding="16,8"
+                HorizontalAlignment="Right"
+                Click="CancelRun_Click"
+                Content="{x:Bind ViewModel.CancelText}"
+                IsEnabled="{x:Bind local:CleanupLook.Not(ViewModel.IsCancelling), Mode=OneWay}" />
+        </StackPanel>
+    </Grid>
+</ContentDialog>

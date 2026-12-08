@@ -1,0 +1,38 @@
+using System.Runtime.InteropServices;
+using ByteBough.App.ViewModels;
+using ByteBough.App.Views;
+using ByteBough.Core.Cleanup;
+using ByteBough.Core.Scanning;
+
+namespace ByteBough.App.Services;
+
+/// <summary>
+/// Explorer's and Suggestions' Clean up…: the two-step dialog, then the Result page once something ran.
+/// Cancel or Back out of the dialog and nothing happens.
+/// </summary>
+public sealed class CleanupFlow(WindowContext windowContext, NavigationService navigation, CleanupService cleanups, IFolderPicker folderPicker)
+{
+    public async Task StartAsync(ScanSession session, IReadOnlyList<CleanupItem> items)
+    {
+        if (items.Count == 0 || cleanups.IsRunning || windowContext.Window?.Content?.XamlRoot is not { } xamlRoot)
+        {
+            return;
+        }
+
+        var review = new CleanupReviewViewModel(cleanups, folderPicker);
+        review.Start(session, items);
+        try
+        {
+            await new CleanupReviewDialog(review) { XamlRoot = xamlRoot }.ShowAsync();
+        }
+        catch (COMException)
+        {
+            return; // another dialog is open (WinUI shows one at a time)
+        }
+
+        if (review.Report is not null)
+        {
+            navigation.Navigate(PageKeys.CleanupResult);
+        }
+    }
+}

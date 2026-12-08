@@ -1,11 +1,13 @@
 using ByteBough.App.Services;
 using ByteBough.App.ViewModels;
 using ByteBough.Core.Apps;
+using ByteBough.Core.Cleanup;
 using ByteBough.Core.Drives;
 using ByteBough.Core.Scanning;
 using ByteBough.Core.Scans;
 using ByteBough.Core.Suggestions;
 using ByteBough.Windows.Apps;
+using ByteBough.Windows.Cleanup;
 using ByteBough.Windows.Drives;
 using ByteBough.Windows.Files;
 using ByteBough.Windows.Folders;
@@ -63,6 +65,13 @@ public partial class App : Application
         services.AddSingleton<SuggestionsService>();
         services.AddSingleton<UpdateService>();
 
+        // Clean-up: the log in ByteBough's folder, and the lock that keeps a development build in its playground.
+        services.AddSingleton(_ => new CleanupLog(SettingsService.AppDataFolder));
+        services.AddSingleton(_ => CleanupLockForThisBuild());
+        services.AddSingleton<IVolumeInfo, VolumeInfo>();
+        services.AddSingleton<CleanupService>();
+        services.AddSingleton<CleanupFlow>();
+
         // One shared instance: the sidebar card, the update dialog and Settings show the same state.
         services.AddSingleton<UpdateViewModel>();
 
@@ -72,7 +81,21 @@ public partial class App : Application
         services.AddTransient<ExplorerViewModel>();
         services.AddTransient<SuggestionsViewModel>();
         services.AddTransient<SettingsViewModel>();
+        services.AddTransient<CleanupResultViewModel>();
 
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// A Debug build (<c>dotnet run</c>) only cleans the playground (%USERPROFILE%\ByteBough-Playground) and the
+    /// tests' temp folders (call 22). Only the Release build, the one the installer ships, can clean real files.
+    /// </summary>
+    private static CleanupLock CleanupLockForThisBuild()
+    {
+#if DEBUG
+        return CleanupLock.Development(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.GetTempPath());
+#else
+        return CleanupLock.None;
+#endif
     }
 }

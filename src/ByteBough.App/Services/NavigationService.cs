@@ -12,6 +12,7 @@ public static class PageKeys
     public const string Suggestions = "Suggestions";
     public const string History = "History";
     public const string Settings = "Settings";
+    public const string CleanupResult = "CleanupResult";
 }
 
 /// <summary>
@@ -60,13 +61,21 @@ public sealed class NavigationService
             case PageKeys.Settings:
                 _frame.Navigate(typeof(SettingsPage));
                 break;
+            case PageKeys.CleanupResult:
+                _frame.Navigate(typeof(CleanupResultPage));
+                break;
             default:
                 _frame.Navigate(typeof(HomePage));
                 CurrentPageKey = pageKey = PageKeys.Home;
                 break;
         }
 
-        HighlightMenuItem(pageKey == PageKeys.Scanning ? PageKeys.Home : pageKey);
+        HighlightMenuItem(pageKey switch
+        {
+            PageKeys.Scanning => PageKeys.Home,
+            PageKeys.CleanupResult => PageKeys.Explorer, // design 6
+            _ => pageKey,
+        });
     }
 
     private void HighlightMenuItem(string pageKey)

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ByteBough.Core.Formatting;
 using ByteBough.Core.Paths;
 
@@ -59,6 +60,13 @@ public static class CleanupWording
 
     public static string ConfirmButton(CleanupDestination destination) =>
         destination == CleanupDestination.RecycleBin ? "Yes, move to Recycle Bin" : "Yes, move them";
+
+    /// <summary>While it runs: "Moving 3 of 5 · npm cache" (the one being moved now, counted from 1).</summary>
+    public static string Running(CleanupProgress progress)
+    {
+        var count = string.Create(CultureInfo.InvariantCulture, $"Moving {Math.Min(progress.Done + 1, progress.Total)} of {progress.Total}");
+        return string.IsNullOrEmpty(progress.CurrentTitle) ? count : $"{count} · {progress.CurrentTitle}";
+    }
 
     /// <summary>"Freed 10.7 GB on C:", "Moved 10.7 GB to E:\Archive", or "Nothing was cleaned up" / "Nothing was moved".</summary>
     public static string ResultTitle(CleanupDestination destination, string? folder, string drive, CleanupSummary summary)

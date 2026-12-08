@@ -214,4 +214,12 @@ public class CleanupWordingTests
     [InlineData(OutcomeKind.Blocked, "Blocked: development build")]
     [InlineData(OutcomeKind.Cancelled, "Cancelled")]
     public void Chip_wording(OutcomeKind kind, string chip) => Assert.Equal(chip, CleanupWording.Chip(kind));
+
+    [Fact]
+    public void Progress_names_the_item_being_moved()
+    {
+        Assert.Equal("Moving 3 of 5 · npm cache", CleanupWording.Running(new CleanupProgress(2, 5, "npm cache")));
+        Assert.Equal("Moving 1 of 1 · old-backup.vhdx", CleanupWording.Running(new CleanupProgress(0, 1, "old-backup.vhdx")));
+        Assert.Equal("Moving 5 of 5", CleanupWording.Running(new CleanupProgress(5, 5, "")));
+    }
 }

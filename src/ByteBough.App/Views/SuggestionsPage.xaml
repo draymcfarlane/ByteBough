@@ -226,7 +226,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- What's ticked. Clean up… arrives with the review dialog, so it stays disabled for now. -->
+            <!-- What's ticked. Clean up… opens the two-step review (designs 5 and 5b). -->
             <Grid
                 Grid.Row="3"
                 Padding="20,14"
@@ -243,8 +243,8 @@
                 <Button
                     Grid.Column="1"
                     Padding="16,10"
+                    Command="{x:Bind ViewModel.CleanUpCommand}"
                     Content="Clean up…"
-                    IsEnabled="False"
                     Style="{StaticResource AccentButtonStyle}" />
             </Grid>
         </Grid>

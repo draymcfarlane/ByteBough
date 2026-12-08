@@ -17,7 +17,7 @@ public sealed record ReleaseNoteRow(string Heading, string Text);
 /// Everything about updates, shared by the sidebar card, the "A new version is ready" dialog and Settings.
 /// Checks 5 seconds after start and every 6 hours (when turned on), and always asks before installing.
 /// </summary>
-public sealed partial class UpdateViewModel(UpdateService updates, SettingsService settings, ScanService scans)
+public sealed partial class UpdateViewModel(UpdateService updates, SettingsService settings, ScanService scans, CleanupService cleanups)
     : ObservableObject
 {
     public static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(5);
@@ -26,6 +26,7 @@ public sealed partial class UpdateViewModel(UpdateService updates, SettingsServi
     public const string UpToDateText = "ByteBough is up to date.";
     public const string DevelopmentBuildText = "This is a development build, so it doesn't update itself.";
     public const string ScanningText = "ByteBough is scanning. Stop the scan or let it finish, then try again.";
+    public const string CleaningText = "ByteBough is cleaning up. Let it finish, then try again.";
     public const string SetupDidNotStartText = "Setup couldn't start, so nothing was installed. Try again.";
 
     private DispatcherQueueTimer? _firstCheck;
@@ -159,6 +160,13 @@ public sealed partial class UpdateViewModel(UpdateService updates, SettingsServi
         if (scans.Running is not null)
         {
             ShowError(ScanningText);
+            return;
+        }
+
+        // Call 31: never install over files that are being moved.
+        if (cleanups.IsRunning)
+        {
+            ShowError(CleaningText);
             return;
         }
 
