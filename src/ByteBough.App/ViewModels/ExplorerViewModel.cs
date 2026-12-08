@@ -441,6 +441,7 @@ public sealed partial class ExplorerViewModel(
             { IsFaulted: true } => (true, "The scan stopped because of an error, so sizes are incomplete. Rescan to clean up.", InfoBarSeverity.Error),
             { IsCanceled: true } or { Result: ScanOutcome.Cancelled } =>
                 (true, "Scan cancelled, sizes are incomplete. Rescan to clean up.", InfoBarSeverity.Warning),
+            _ when _session.MethodNote is { } note => (true, note, InfoBarSeverity.Informational), // why it wasn't a fast scan
             _ => (false, "", InfoBarSeverity.Informational),
         };
     }

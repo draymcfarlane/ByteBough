@@ -57,7 +57,12 @@ public partial class App : Application
         services.AddSingleton<IDriveProvider, DriveProvider>();
         services.AddSingleton<IInstalledAppsProvider, RegistryInstalledAppsProvider>();
         services.AddSingleton<KnownFoldersProvider>();
-        services.AddSingleton<IFileSystemScanner, StandardScanner>();
+        services.AddSingleton<StandardScanner>();
+
+        // Fast scan: an admin helper (ByteBough again, after Windows asks) reads drive indexes. Its prompt belongs to
+        // ByteBough's window, so it comes up in front.
+        services.AddSingleton(sp => new IndexHelperClient(new RunAsLauncher(() => sp.GetRequiredService<WindowContext>().Handle)));
+        services.AddSingleton(sp => new FastScanner(sp.GetRequiredService<IndexHelperClient>(), FastScanner.CanFastScan));
         services.AddSingleton<ScanService>();
 
         // The duplicate search reads files without downloading OneDrive's online-only ones.

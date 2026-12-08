@@ -104,4 +104,47 @@ internal static partial class NativeMethods
     [LibraryImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool GetDiskFreeSpaceEx(string directory, out ulong freeBytesForUser, out ulong totalBytes, out ulong totalFreeBytes);
+
+    /// <summary>The process on the other end of a named pipe ByteBough made (fast scan checks it's the helper it started).</summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint clientProcessId);
+
+    /// <summary>Spells out 8.3 short names ("C:\PROGRA~1" → "C:\Program Files"). Returns the length, or 0 on failure.</summary>
+    [LibraryImport("kernel32.dll", EntryPoint = "GetLongPathNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    internal static unsafe partial uint GetLongPathName(string shortPath, char* longPath, uint bufferLength);
+
+    internal const uint SEE_MASK_NOCLOSEPROCESS = 0x00000040; // hand back the started process
+    internal const uint SEE_MASK_NOASYNC = 0x00000100;        // finish before returning (we're on a background thread)
+    internal const uint SEE_MASK_FLAG_NO_UI = 0x00000400;     // no error boxes of Windows' own
+    internal const int SW_HIDE = 0;
+
+    /// <summary>SHELLEXECUTEINFOW. Strings are pointers the caller pins for the call.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ShellExecuteInfo
+    {
+        public int Size;
+        public uint Mask;
+        public IntPtr Window;
+        public IntPtr Verb;
+        public IntPtr File;
+        public IntPtr Parameters;
+        public IntPtr Directory;
+        public int Show;
+        public IntPtr InstApp;
+        public IntPtr IdList;
+        public IntPtr Class;
+        public IntPtr ClassKey;
+        public uint HotKey;
+        public IntPtr IconOrMonitor;
+        public IntPtr Process;
+    }
+
+    /// <summary>Runs a program the way Explorer would; with the "runas" verb, Windows asks for admin first.</summary>
+    [LibraryImport("shell32.dll", EntryPoint = "ShellExecuteExW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ShellExecuteEx(ref ShellExecuteInfo info);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static partial int GetProcessId(SafeProcessHandle process);
 }

@@ -23,6 +23,8 @@ public sealed partial class ScanningViewModel(ScanService scans, AppState appSta
     private ScanSession? _session;
     private DispatcherQueueTimer? _timer;
     private bool _isShowing;
+    private bool _triesFast;
+    private string _driveText = ""; // " · C: Windows" for a drive
 
     [ObservableProperty]
     public partial string ModeText { get; set; } = "Standard scan";
@@ -70,6 +72,13 @@ public sealed partial class ScanningViewModel(ScanService scans, AppState appSta
 
     public bool HasError => ErrorText.Length > 0;
 
+    /// <summary>Why the scan isn't fast, once it has chosen (no admin permission, not NTFS…). Empty otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMethodNote))]
+    public partial string MethodNote { get; set; } = "";
+
+    public bool HasMethodNote => MethodNote.Length > 0;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     public partial bool IsRunning { get; set; }
@@ -88,6 +97,7 @@ public sealed partial class ScanningViewModel(ScanService scans, AppState appSta
             try
             {
                 _session = await scans.StartAsync(target);
+                _triesFast = scans.RunningTriesFast;
             }
             catch (Exception e)
             {
@@ -98,6 +108,7 @@ public sealed partial class ScanningViewModel(ScanService scans, AppState appSta
         else if (scans.Running is { } running)
         {
             _session = running;
+            _triesFast = scans.RunningTriesFast;
             Describe(new ScanTarget(running.Request.RootPath, null));
             IsWholeDrive = running.Request.ExpectedBytes is not null;
         }
@@ -172,7 +183,8 @@ public sealed partial class ScanningViewModel(ScanService scans, AppState appSta
     private void Describe(ScanTarget target)
     {
         var drive = target.Drive;
-        ModeText = drive is null ? "Standard scan" : $"Standard scan · {drive.Root.TrimEnd('\\')} {drive.Name}";
+        _driveText = drive is null ? "" : $" · {drive.Root.TrimEnd('\\')} {drive.Name}";
+        ModeText = "Standard scan" + _driveText;
         Title = "Scanning " + target.Path;
         IsWholeDrive = drive is not null && WinPath.IsDriveRoot(target.Path);
     }
@@ -185,6 +197,13 @@ public sealed partial class ScanningViewModel(ScanService scans, AppState appSta
         }
 
         var progress = _session.GetProgress();
+
+        // While a fast scan reads the drive's index it's "Fast scan"; once it has chosen, the scan says how it reads.
+        var preparing = progress.IsPreparing && _triesFast;
+        var fast = progress.IsPreparing ? _triesFast : _session.Method == ScanMethod.Fast;
+        ModeText = (fast ? "Fast scan" : "Standard scan") + _driveText;
+        MethodNote = progress.IsPreparing ? "" : _session.MethodNote ?? "";
+
         FilesText = CountFormat.Full(progress.Files);
         FoldersText = CountFormat.Full(progress.Folders);
         SizeText = ByteSize.Format(progress.BytesFound);
@@ -206,6 +225,15 @@ public sealed partial class ScanningViewModel(ScanService scans, AppState appSta
             {
                 ProgressText = "100%";
             }
+        }
+        else if (IsRunning)
+        {
+            ProgressText = "";
+        }
+
+        if (preparing && IsRunning)
+        {
+            ProgressText = FastScanWording.PreparingFor(Path.GetPathRoot(_session.Request.RootPath) ?? "");
         }
 
         UpdateBiggest(BiggestItems.Find(_session.Root, BiggestCount));

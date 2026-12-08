@@ -20,6 +20,8 @@
     <!-- Without this, `dotnet publish` leaves out ByteBough.pri (the compiled XAML), and the
          published app crashes at start-up with 0xC000027B. -->
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Our own Main (Program.cs): the same exe also runs as fast scan's admin helper, without starting WinUI. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

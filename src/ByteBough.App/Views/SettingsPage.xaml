@@ -23,6 +23,31 @@
                     <TextBlock
                         FontSize="15"
                         FontWeight="SemiBold"
+                        Text="Scanning" />
+
+                    <CheckBox IsChecked="{x:Bind ViewModel.FastScan, Mode=TwoWay}">
+                        <StackPanel Spacing="2">
+                            <TextBlock FontWeight="SemiBold" Text="Fast scan" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="Reads the drive's file index directly. Asks for admin each time ByteBough starts."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20,18"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10">
+                <StackPanel Spacing="14">
+                    <TextBlock
+                        FontSize="15"
+                        FontWeight="SemiBold"
                         Text="Scan results" />
 
                     <CheckBox IsChecked="{x:Bind ViewModel.SaveFullResults, Mode=TwoWay}">

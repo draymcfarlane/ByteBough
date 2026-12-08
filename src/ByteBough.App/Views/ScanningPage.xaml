@@ -165,6 +165,13 @@
                 Message="{x:Bind ViewModel.ErrorText, Mode=OneWay}"
                 Severity="Error" />
 
+            <!-- Why this isn't a fast scan (no admin permission, not NTFS, a network folder...). -->
+            <InfoBar
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasMethodNote, Mode=OneWay}"
+                Message="{x:Bind ViewModel.MethodNote, Mode=OneWay}"
+                Severity="Informational" />
+
             <StackPanel Spacing="10">
                 <TextBlock
                     FontSize="15"

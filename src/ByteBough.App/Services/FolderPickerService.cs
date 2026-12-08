@@ -13,7 +13,20 @@ public interface IFolderPicker
 /// <summary>Holds the main window once it exists, for services that need it (like the folder picker).</summary>
 public sealed class WindowContext
 {
-    public Window? Window { get; set; }
+    private Window? _window;
+
+    public Window? Window
+    {
+        get => _window;
+        set
+        {
+            _window = value;
+            Handle = value is null ? IntPtr.Zero : WinRT.Interop.WindowNative.GetWindowHandle(value);
+        }
+    }
+
+    /// <summary>The window's handle (HWND), read once on the UI thread so background work can use it.</summary>
+    public IntPtr Handle { get; private set; }
 }
 
 /// <summary>The standard Windows folder picker, from the Windows App SDK (works in unpackaged apps).</summary>

@@ -15,8 +15,11 @@ public sealed partial class HomeViewModel(
     ScanService scanService,
     AppState appState,
     NavigationService navigation,
-    IFolderPicker folderPicker) : ObservableObject
+    IFolderPicker folderPicker,
+    SettingsService settings) : ObservableObject
 {
+    private bool _loading;
+
     public ObservableCollection<DriveCardViewModel> Drives { get; } = [];
 
     public ObservableCollection<RecentScanViewModel> RecentScans { get; } = [];
@@ -31,8 +34,16 @@ public sealed partial class HomeViewModel(
     [ObservableProperty]
     public partial bool IsOpeningResults { get; set; }
 
+    /// <summary>The Fast scan setting (the same one as on Settings). Saved as soon as it changes.</summary>
+    [ObservableProperty]
+    public partial bool FastScan { get; set; }
+
     public async Task LoadAsync()
     {
+        _loading = true;
+        FastScan = settings.Current.FastScan;
+        _loading = false;
+
         // Checking that each saved file still exists touches the disk, so do it off the UI thread.
         var recent = await Task.Run(() => results.Recent
             .Select(scan => (Scan: scan, HasFile: scan.ResultFile is { } file && File.Exists(file)))
@@ -126,5 +137,13 @@ public sealed partial class HomeViewModel(
         var drive = Drives.Select(d => d.Drive).FirstOrDefault(d => WinPath.IsSameOrUnder(path, d.Root));
         appState.PendingScan = new ScanTarget(path, drive);
         navigation.Navigate(PageKeys.Scanning);
+    }
+
+    partial void OnFastScanChanged(bool value)
+    {
+        if (!_loading)
+        {
+            settings.Save(settings.Current with { FastScan = value });
+        }
     }
 }

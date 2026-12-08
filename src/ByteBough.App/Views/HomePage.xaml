@@ -104,8 +104,8 @@
                     Padding="16,10"
                     Command="{x:Bind ViewModel.ScanFolderCommand}"
                     Content="Scan a folder…" />
-                <!-- Fast scan (reading the drive's index) arrives in Phase 3. -->
-                <CheckBox Content="Fast scan (reads the drive index, asks for admin)" IsEnabled="False" />
+                <!-- The same setting as Settings > Scanning > Fast scan. -->
+                <CheckBox Content="Fast scan (reads the drive index, asks for admin)" IsChecked="{x:Bind ViewModel.FastScan, Mode=TwoWay}" />
             </StackPanel>
 
             <StackPanel Spacing="10" Visibility="{x:Bind ViewModel.HasRecentScans, Mode=OneWay}">

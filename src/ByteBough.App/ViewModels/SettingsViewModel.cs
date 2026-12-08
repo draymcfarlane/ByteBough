@@ -23,6 +23,10 @@ public sealed partial class SettingsViewModel(
 
     private bool _loading;
 
+    /// <summary>Read the drive's file index (asks for admin) instead of listing folders one by one.</summary>
+    [ObservableProperty]
+    public partial bool FastScan { get; set; }
+
     /// <summary>On: whole scans are saved and reopen without scanning. Off: only a summary is kept.</summary>
     [ObservableProperty]
     public partial bool SaveFullResults { get; set; }
@@ -97,6 +101,7 @@ public sealed partial class SettingsViewModel(
     {
         var current = settings.Current;
         _loading = true;
+        FastScan = current.FastScan;
         SaveFullResults = current.SaveFullResults;
         CheckForUpdates = current.CheckForUpdates;
         DefaultFolder = current.DefaultFolder;
@@ -111,6 +116,14 @@ public sealed partial class SettingsViewModel(
         var (problem, savedBytes) = await Task.Run(() => (Check(folder), results.SavedBytes()));
         ShowProblem(problem);
         SavedText = savedBytes > 0 ? $"Saved results use {ByteSize.Format(savedBytes)}" : "No saved results yet";
+    }
+
+    partial void OnFastScanChanged(bool value)
+    {
+        if (!_loading)
+        {
+            settings.Save(settings.Current with { FastScan = value });
+        }
     }
 
     partial void OnSaveFullResultsChanged(bool value)

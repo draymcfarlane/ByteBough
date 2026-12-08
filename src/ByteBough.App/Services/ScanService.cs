@@ -3,6 +3,7 @@ using ByteBough.Core.Labels;
 using ByteBough.Core.Scanning;
 using ByteBough.Core.Scans;
 using ByteBough.Windows.Folders;
+using ByteBough.Windows.Scanning;
 
 namespace ByteBough.App.Services;
 
@@ -10,9 +11,11 @@ namespace ByteBough.App.Services;
 /// Starts scans, keeps their results and reopens saved ones. One scan runs at a time: starting another
 /// cancels the first. The scan carries on if the user leaves the Scanning screen, and is still kept when
 /// it finishes. Scanning only reads the drive; the only files written are ByteBough's own results.
+/// Fast scan (a setting) reads the drive's index instead, through an admin helper.
 /// </summary>
 public sealed class ScanService(
-    IFileSystemScanner scanner,
+    StandardScanner standardScanner,
+    FastScanner fastScanner,
     KnownFoldersProvider knownFolders,
     IInstalledAppsProvider installedApps,
     AppState appState,
@@ -25,6 +28,12 @@ public sealed class ScanService(
     /// <summary>The scan running now, or null.</summary>
     public ScanSession? Running { get; private set; }
 
+    /// <summary>
+    /// True when the running scan tries fast scan first (the setting is on and it's a drive, not a network folder).
+    /// Until the scan has chosen, the Scanning screen shows "Reading C:'s file index…".
+    /// </summary>
+    public bool RunningTriesFast { get; private set; }
+
     /// <summary>Starts scanning <paramref name="target"/>. Call on the UI thread.</summary>
     public async Task<ScanSession> StartAsync(ScanTarget target)
     {
@@ -36,8 +45,11 @@ public sealed class ScanService(
         {
             // The labels need the installed-apps list from the registry, which takes a moment; keep the window responsive.
             var labeler = await Task.Run(BuildLabeler);
+            var tryFast = settings.Current.FastScan && target.Drive is not null;
+            IFileSystemScanner scanner = tryFast ? fastScanner : standardScanner;
             var session = scanner.Start(ScanRequest.For(target.Path, target.Drive), labeler, cancel.Token);
             Running = session;
+            RunningTriesFast = tryFast;
             appState.CurrentSession = session;
             _ = KeepWhenDoneAsync(session, cancel);
             return session;
