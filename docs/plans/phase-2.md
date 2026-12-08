@@ -66,7 +66,7 @@ The end of Phase 2 gets `v0.2.0` the same way, with clean-up included. Any later
 21. **Saved results move to format version 2,** which adds last-opened dates. Version 1 files still open; their last-opened date falls back to the last-changed date.
 
 **Safety while building (rule 7)**
-22. **A development lock:** a Debug build (`dotnet run`) refuses to clean anything outside `%TEMP%\ByteBough-Playground` and the tests' own temp folders. Only the Release build, the one the installer ships, can clean real files.
+22. **A development lock:** a Debug build (`dotnet run`) refuses to clean anything outside `%USERPROFILE%\ByteBough-Playground` (the playground tool's folder) and the tests' own temp folders. Only the Release build, the one the installer ships, can clean real files.
 23. **A small tool, `tools/make-playground.cs`, fills the playground with messy test files.** The real-app walkthrough cleans only those. Safe caches and Old downloads depend on your real AppData and Downloads folders, so they're covered by tests and only *looked at* in the app.
 24. **The Recycle Bin tests use real Windows calls.** They leave a few small `bytebough-test-…` files in your Recycle Bin; you can empty them whenever you like.
 
@@ -400,7 +400,7 @@ public static class SuggestionLabels { void Apply(SuggestionsResult result); } /
   - `App.xaml.cs`: wires in `NoRecallFileContents` and `DuplicateFinder`
 - Create: `tools/make-playground.cs`, a .NET 10 file-based app you run with `dotnet run tools/make-playground.cs`
 
-**The playground** is `%TEMP%\ByteBough-Playground`, with:
+**The playground** is `%USERPROFILE%\ByteBough-Playground`. (It started in `%TEMP%`, but ByteBough labels everything there "Windows temp files", which hid the other groups; moved on the owner's call.) The tool leaves a hidden `.bytebough-playground` marker in it and won't reset a folder of that name without the marker. It holds:
 - `report_v1.docx` … `report_v13.docx` with spread-out dates
 - the Resume variants
 - photo copies with "(1)" and "- Copy"
@@ -451,7 +451,7 @@ public readonly record struct CleanupProgress(int Done, int Total, string Curren
 public interface ICleanupExecutor { Task<IReadOnlyList<ItemOutcome>> RunAsync(CleanupPlan plan, IProgress<CleanupProgress> progress, CancellationToken ct); }
 public sealed record CleanupLogEntry(DateTime Utc, string Batch, string Action, string Path, string? To, long Size, string Result, string? Detail);
 public sealed class CleanupLog(string appDataFolder) { void Append(CleanupLogEntry e); IReadOnlyList<CleanupLogEntry> ReadAll(); } // cleanup-log.jsonl
-public sealed class CleanupLock { static CleanupLock Development(string tempPath); static CleanupLock None { get; } bool Allows(string path); }
+public sealed class CleanupLock { static CleanupLock Development(string profilePath, string tempPath); static CleanupLock None { get; } bool Allows(string path); }
 public static class TreeUpdate { void Remove(ScanNode node); } // drops it from its parent and subtracts sizes and counts up the tree
 public static class CleanupWording { /* every string below */ }
 ```
@@ -471,7 +471,7 @@ public static class CleanupWording { /* every string below */ }
 - `NotEnoughSpace` keeps **Continue** disabled until you untick items or pick another folder.
 - Singular forms: "1 item", "Move 1 item (6.1 GB) to the Recycle Bin?".
 
-**`CleanupLock.Development(temp)`** allows only paths under `temp\ByteBough-Playground` and `temp\ByteBough.Tests`.
+**`CleanupLock.Development(profile, temp)`** allows only paths under `profile\ByteBough-Playground` and `temp\ByteBough.Tests`.
 
 - [ ] Write the failing tests:
   - `Item_inside_another_item_is_counted_once`
@@ -592,7 +592,7 @@ public sealed class MovePrechecks(IVolumeInfo volumes) : ICleanupPrechecks; // G
 
 - [ ] Build it. In a Debug build, run the whole flow **on the playground only**:
   - send items to the Recycle Bin
-  - move items to `%TEMP%\ByteBough-Playground\Moved`
+  - move items to `%USERPROFILE%\ByteBough-Playground\Moved`
   - a locked file shows "In use"
   - an item outside the playground shows "Blocked: development build" and is untouched
   - Explorer updates without a rescan

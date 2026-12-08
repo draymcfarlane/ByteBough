@@ -1,16 +1,19 @@
-// Fills %TEMP%\ByteBough-Playground with messy test files: versions, copies, duplicates, a big file and
+// Fills %USERPROFILE%\ByteBough-Playground with messy test files: versions, copies, duplicates, a big file and
 // files dated two years back. Try ByteBough's suggestions and clean-up on these instead of your own files.
+// (Not %TEMP%: ByteBough labels everything there "Windows temp files", which would hide the other groups.)
 //
 //   dotnet run tools/make-playground.cs
 //
-// Running it again resets the playground. It never touches any other folder: it takes no arguments and
-// refuses to work if the playground is a link to somewhere else.
+// Running it again resets the playground. It never touches any other folder: it takes no arguments, and it
+// leaves alone a ByteBough-Playground folder it didn't make (no marker file) or one that links somewhere else.
 
 const string PlaygroundName = "ByteBough-Playground";
+const string MarkerName = ".bytebough-playground";
 const int MB = 1_048_576;
 
-var temp = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
-var root = Path.Combine(temp, PlaygroundName);
+var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+var root = Path.Combine(profile, PlaygroundName);
+var marker = Path.Combine(root, MarkerName);
 
 if (args.Length > 0)
 {
@@ -28,10 +31,19 @@ if (existing.Exists)
         return 1;
     }
 
+    // Your folder holds your files: only reset a playground this tool made.
+    if (!File.Exists(marker))
+    {
+        Console.Error.WriteLine($"{root} wasn't made by this tool, so it was left alone. Rename or move it and run this again.");
+        return 1;
+    }
+
     existing.Delete(recursive: true); // only the playground; links inside it are removed, never followed
 }
 
 Directory.CreateDirectory(root);
+File.WriteAllText(marker, "Made by tools/make-playground.cs. Running it again deletes and remakes this folder.\n");
+File.SetAttributes(marker, FileAttributes.Hidden);
 var now = DateTime.UtcNow;
 var count = 0;
 long bytes = 0;
