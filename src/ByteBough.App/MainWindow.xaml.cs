@@ -17,7 +17,7 @@ public sealed partial class MainWindow : Window
 
     private readonly NavigationService _navigation;
 
-    public MainWindow(NavigationService navigation, UpdateViewModel updates, ThemeService theme)
+    public MainWindow(NavigationService navigation, UpdateViewModel updates, ThemeService theme, SettingsService settings)
     {
         Updates = updates;
         InitializeComponent();
@@ -40,9 +40,31 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale)));
 
         _navigation.Attach(ContentFrame, Nav);
-        _navigation.Navigate(PageKeys.Home);
-
         Updates.DialogRequested += async (_, startDownload) => await ShowUpdateDialogAsync(startDownload);
+
+        if (settings.Current.FirstRunDone)
+        {
+            _navigation.Navigate(PageKeys.Home);
+            Updates.Start(DispatcherQueue);
+        }
+        else
+        {
+            // First run (design 0) has no menu, and nothing asks GitHub for updates until it's done.
+            Nav.IsPaneVisible = false;
+            _navigation.Navigated += LeaveFirstRun;
+            _navigation.Navigate(PageKeys.FirstRun);
+        }
+    }
+
+    private void LeaveFirstRun(string pageKey)
+    {
+        if (pageKey == PageKeys.FirstRun)
+        {
+            return;
+        }
+
+        _navigation.Navigated -= LeaveFirstRun;
+        Nav.IsPaneVisible = true;
         Updates.Start(DispatcherQueue);
     }
 

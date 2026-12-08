@@ -57,6 +57,11 @@
             <!-- Appearance's three-way switch: the sunken track behind it (8-settings.html) -->
             <SolidColorBrush x:Key="SwitchTrackBrush" Color="#121417" />
             <SolidColorBrush x:Key="SwitchTrackBorderBrush" Color="#2E333A" />
+
+            <!-- First run (0-first-run.html): the numbered circles, and the green "Turn on fast scan?" card -->
+            <SolidColorBrush x:Key="GreenTintBrush" Color="#23302A" />
+            <SolidColorBrush x:Key="FastScanCardBrush" Color="#1E2420" />
+            <SolidColorBrush x:Key="FastScanCardBorderBrush" Color="#2F4A39" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <Color x:Key="SystemAccentColor">#5BD68A</Color>
@@ -97,6 +102,10 @@
 
             <SolidColorBrush x:Key="SwitchTrackBrush" Color="#ECEEF1" />
             <SolidColorBrush x:Key="SwitchTrackBorderBrush" Color="#D5D9DE" />
+
+            <SolidColorBrush x:Key="GreenTintBrush" Color="#DDF4E6" />
+            <SolidColorBrush x:Key="FastScanCardBrush" Color="#EEF8F1" />
+            <SolidColorBrush x:Key="FastScanCardBorderBrush" Color="#B9E2C8" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

@@ -13,6 +13,7 @@ public static class PageKeys
     public const string History = "History";
     public const string Settings = "Settings";
     public const string CleanupResult = "CleanupResult";
+    public const string FirstRun = "FirstRun";
 }
 
 /// <summary>
@@ -35,6 +36,9 @@ public sealed class NavigationService
 
     /// <summary>The screen showing now.</summary>
     public string? CurrentPageKey { get; private set; }
+
+    /// <summary>Raised after moving to a screen, with its key (the main window shows the menu once First run is done).</summary>
+    public event Action<string>? Navigated;
 
     /// <param name="parameter">Passed to the page, such as the clean-up History opens with (View in History).</param>
     public void Navigate(string pageKey, object? parameter = null)
@@ -65,6 +69,9 @@ public sealed class NavigationService
             case PageKeys.CleanupResult:
                 _frame.Navigate(typeof(CleanupResultPage));
                 break;
+            case PageKeys.FirstRun:
+                _frame.Navigate(typeof(FirstRunPage));
+                break;
             default:
                 _frame.Navigate(typeof(HomePage));
                 CurrentPageKey = pageKey = PageKeys.Home;
@@ -77,6 +84,7 @@ public sealed class NavigationService
             PageKeys.CleanupResult => PageKeys.Explorer, // design 6
             _ => pageKey,
         });
+        Navigated?.Invoke(pageKey);
     }
 
     private void HighlightMenuItem(string pageKey)

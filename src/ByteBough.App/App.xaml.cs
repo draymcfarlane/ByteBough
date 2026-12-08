@@ -39,7 +39,8 @@ public partial class App : Application
         var window = new MainWindow(
             Services.GetRequiredService<NavigationService>(),
             Services.GetRequiredService<UpdateViewModel>(),
-            Services.GetRequiredService<ThemeService>());
+            Services.GetRequiredService<ThemeService>(),
+            Services.GetRequiredService<SettingsService>());
         Services.GetRequiredService<WindowContext>().Window = window;
         _window = window;
         _window.Activate();
@@ -87,6 +88,7 @@ public partial class App : Application
         services.AddSingleton<UpdateViewModel>();
 
         // Transient: a fresh view model each time a screen opens.
+        services.AddTransient<FirstRunViewModel>();
         services.AddTransient<HomeViewModel>();
         services.AddTransient<ScanningViewModel>();
         services.AddTransient<ExplorerViewModel>();
