@@ -184,9 +184,43 @@ public class CleanupWordingTests
 
         var row = Assert.Single(summary.Rows);
         Assert.Equal(OutcomeKind.InUse, row.Kind);
+        Assert.True(row.Partly);
+        Assert.Equal(2 * MB, row.Size); // what went, not the whole item
         Assert.Equal(0, summary.Done);
-        Assert.Equal(1, summary.Skipped);
+        Assert.Equal(1, summary.Partly);
+        Assert.Equal(0, summary.Skipped);
         Assert.Equal(2 * MB, summary.Freed);
+        Assert.True(summary.AnythingWent);
+
+        // Something went, so the Result page must not say nothing happened.
+        Assert.Equal("Freed 2.0 MB on C:", CleanupWording.ResultTitle(CleanupDestination.RecycleBin, null, @"C:\", summary));
+        Assert.Equal("1 item partly moved to the Recycle Bin", CleanupWording.ResultSubtitle(CleanupDestination.RecycleBin, null, summary));
+        Assert.Equal(@"Moved 2.0 MB to E:\Archive", CleanupWording.ResultTitle(CleanupDestination.Folder, Archive, @"C:\", summary));
+        Assert.Equal("1 item partly moved", CleanupWording.ResultSubtitle(CleanupDestination.Folder, Archive, summary));
+        Assert.Equal("Partly in Recycle Bin", CleanupWording.PartlyChip(CleanupDestination.RecycleBin));
+        Assert.Equal("Partly moved", CleanupWording.PartlyChip(CleanupDestination.Folder));
+    }
+
+    [Fact]
+    public void Result_wording_with_done_partly_and_skipped_items()
+    {
+        var items = Enumerable.Range(1, 4).Select(i => new CleanupItem($"folder{i}", [], 2 * MB)).ToList();
+        var outcomes = new List<ItemOutcome>
+        {
+            new(items[0], @"C:\folder1", OutcomeKind.Recycled, 2 * MB),
+            new(items[1], @"C:\folder2", OutcomeKind.Recycled, 2 * MB),
+            new(items[2], @"C:\folder3\a", OutcomeKind.Recycled, MB),
+            new(items[2], @"C:\folder3\b", OutcomeKind.InUse, MB),
+            new(items[3], @"C:\folder4", OutcomeKind.NotFound, 2 * MB),
+        };
+
+        var summary = CleanupSummary.From(items, outcomes);
+
+        Assert.Equal((2, 1, 1), (summary.Done, summary.Partly, summary.Skipped));
+        Assert.Equal([false, false, true, false], summary.Rows.Select(r => r.Partly));
+        Assert.Equal("Freed 5.0 MB on C:", CleanupWording.ResultTitle(CleanupDestination.RecycleBin, null, @"C:\", summary));
+        Assert.Equal("2 items moved to the Recycle Bin · 1 partly · 1 skipped", CleanupWording.ResultSubtitle(CleanupDestination.RecycleBin, null, summary));
+        Assert.Equal("2 items moved · 1 partly · 1 skipped", CleanupWording.ResultSubtitle(CleanupDestination.Folder, Archive, summary));
     }
 
     [Fact]

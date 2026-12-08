@@ -83,11 +83,13 @@ public sealed partial class CleanupResultViewModel(CleanupService cleanups, Navi
         var summary = report.Summary;
         Title = CleanupWording.ResultTitle(report.Destination, report.Folder, report.Drive, summary);
         Subtitle = CleanupWording.ResultSubtitle(report.Destination, report.Folder, summary);
-        IsSuccess = summary.Done > 0;
+        IsSuccess = summary.AnythingWent;
         Rows.Clear();
         foreach (var row in summary.Rows)
         {
-            Rows.Add(new CleanupResultRow(row.Item.Title, CleanupWording.Chip(row.Kind), ToneOf(row.Kind), ByteSize.Format(row.Size)));
+            Rows.Add(row.Partly
+                ? new CleanupResultRow(row.Item.Title, CleanupWording.PartlyChip(report.Destination), OutcomeTone.Warning, ByteSize.Format(row.Size))
+                : new CleanupResultRow(row.Item.Title, CleanupWording.Chip(row.Kind), ToneOf(row.Kind), ByteSize.Format(row.Size)));
         }
 
         if (report.Bar is { } bar)
@@ -102,7 +104,7 @@ public sealed partial class CleanupResultViewModel(CleanupService cleanups, Navi
             FreeWidth = new GridLength(Math.Max(0, bar.FreeBefore), GridUnitType.Star);
         }
 
-        HasNote = report.Destination == CleanupDestination.RecycleBin && summary.Done > 0;
+        HasNote = report.Destination == CleanupDestination.RecycleBin && summary.AnythingWent;
         OpenText = report.Destination == CleanupDestination.RecycleBin ? "Open Recycle Bin" : "Open folder";
     }
 

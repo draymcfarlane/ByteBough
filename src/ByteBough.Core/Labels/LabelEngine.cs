@@ -41,12 +41,12 @@ public sealed class LabelEngine : ILabeler
         "Where apps are installed. Remove apps in Settings > Apps so they're uninstalled properly.", Selectable: true);
 
     private readonly Label _appDataRootLabel = new(LabelKind.AppData, "App data",
-        "Where apps keep settings, caches and other data for your account. " + WindowsFolderReason, Selectable: false);
+        "Where apps keep settings, caches and other data for your account. " + WindowsFolderReason, Selectable: false) { Protected = true };
 
     private readonly Label _appDataFolderLabel = new(LabelKind.AppData, "App data",
-        "Where apps keep settings, caches and other data for your account. " + WindowsFolderReason, Selectable: false);
+        "Where apps keep settings, caches and other data for your account. " + WindowsFolderReason, Selectable: false) { Protected = true };
 
-    private readonly Label _windowsFolderLabel = new(LabelKind.YourFiles, "Your files", WindowsFolderReason, Selectable: false);
+    private readonly Label _windowsFolderLabel = new(LabelKind.YourFiles, "Your files", WindowsFolderReason, Selectable: false) { Protected = true };
 
     private readonly Label _programDataLabel = new(LabelKind.AppData, "App data",
         "Where apps keep data for every account on this PC.", Selectable: true);

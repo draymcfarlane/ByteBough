@@ -114,3 +114,47 @@ Every call I made on your behalf while building Phase 2, in order, each with wha
 - Task 12: Ruling: the whole-app walkthrough reused Task 11's runs for Recycle Bin, move, In use, Blocked and the Result page, and added a fresh playground: Suggestions (17.2 MB), cleaning the Duplicates group from Suggestions (kept copies stay; Suggestions refresh), restart and reopen of the saved scan (221 MB, 24 files) — cost: none.
 - Task 12: Ruling: the C:\ check read only counts and totals through UI Automation (866,593 files; 10 suggestions, 11.8 GB, nothing ticked), with no screenshots of the owner's files — cost: the layout on a large real drive wasn't looked at.
 - Task 12: Ruling: README gains Install (Releases page, SmartScreen "More info → Run anyway" for the unsigned installer, the .sha256 check), the clean-up safety rules, the playground and the Debug-build lock, how to make a release (tag → draft → Publish) and the clean-up log location — cost: none.
+- Final: Ruling: xxHash128 with no byte-for-byte compare — the plan's choice; an accidental 128-bit collision is negligible and crafted ones are outside the threat model; matches still go only to the Recycle Bin — cost: a forged pair could be offered as duplicates.
+- Final: Ruling: "(1)", copy words and dates as version markers — specified by the plan; nothing is pre-ticked and the group says "Check before removing" — cost: unrelated files offered as versions.
+- Final: Ruling: cross-drive copies are checked by shape (names, lengths), not contents — the design says "verify the size"; reading every byte back would double move time — cost: a silent bit-flip on the target drive goes unnoticed.
+- Final: Ruling: removing originals after a verified copy is a normal delete — plan call 16, approved; Windows' own move does the same, and the removal now deletes only what was copied — cost: none beyond call 16.
+- Final: Ruling: %LOCALAPPDATA%\Temp itself and the parents of unreadable folders stay tickable — Phase 1 labeling; Temp is safe to clear, and making parents of unreadable folders unselectable would block clearing caches with one locked subfolder — cost: an unreadable folder goes with its parent (to the Recycle Bin).
+- Final: Ruling: "Every change is written to History." stays while History arrives in Phase 3 — design wording; the log behind History exists and records everything — cost: a user looks for History before Phase 3.
+- Final: Ruling: Task 1 (installer, CI release) and Task 13 (updates) weren't re-reviewed — already on main, reviewed when they shipped — cost: none new.
+- Final: Ruling: hard-link detection on ReFS (128-bit file IDs) — Phase 1 scanner; ReFS on a home PC is rare and a missed hard link only means a duplicate offer that frees nothing — cost: a useless suggestion on ReFS.
+- Final: Ruling: what a no-recall read returns for a file dehydrated after the scan — it fails to read, so the file drops out of the duplicate search; can't be tested without OneDrive — cost: one missed duplicate.
+- Final: Ruling: which caches count as "safe" (NuGet packages, pnpm store) — Task 6 wording rulings; they rebuild on next use — cost: a slow first build after clearing.
+- Final: Ruling: a reparse point planted inside the playground beating the development lock — Debug builds only; the playground tool refuses links — cost: none for users.
+- Final: Ruling: visual fidelity — checked in the Task 11 and 12 walkthroughs against designs 5, 5b and 6 (the Result page centering was fixed then) — cost: none known.
+
+## Final review
+
+A fresh reviewer read the whole branch. What it found and what was done about it:
+
+- Final review: fresh reviewer (Opus; Fable needed usage credits) on 5c1172b..01631a1 — "With fixes": 1 Critical, 5 Important, 15 Minor; re-graded by effect, no grade changed.
+- Final: fixed Critical #1 clean-up allowed on a cancelled scan (unread folders look empty and tickable even when they hold System items; Step 2 would restate a partial size) — ScanSession.IsFullyScanned gates Clean up… on Explorer and Suggestions, both say "rescan to clean up" — Only_a_completed_scan_is_fully_scanned RED→GREEN, suite 638+1 skipped / docker 569.
+- Final: fixed Important #2 a partly cleaned row made the Result page say "Nothing was cleaned up" — rows can be partly done ("Partly in Recycle Bin"/"Partly moved", size = what went), title and subtitle count anything that went — An_item_partly_cleaned_shows_what_stopped_it_and_frees_what_moved + Result_wording_with_done_partly_and_skipped_items RED→GREEN, suite green.
+- Final: fixed Important #3 removing originals deleted the folder recursively — RemoveCopied deletes only the snapshot's files, each re-checked (length, date) right before it goes, ReadOnly cleared only then, folders deepest-first only when empty; anything added or changed stays (Copied, original kept) — Removing_an_original_deletes_only_what_was_copied RED→GREEN (+ Removing_an_unchanged_original_removes_all_of_it), suite green.
+- Final: fixed Important #4 duplicate rows read "holiday.mov (3 copies) · In Recycle Bin" though the kept copy stays — the review and Result page now say "2 copies of holiday.mov", counted from what the row really removes after overlaps — Duplicate_rows_are_titled_by_the_copies_that_go + Duplicate_detail_names_the_kept_copy RED→GREEN, suite green.
+- Final: fixed Important #5 the permanent-delete guard was unproven for folders — Drive_without_a_Recycle_Bin_skips_instead_of_deleting is now a file/folder theory; it passed at once, so it was mutation-checked (guard off + no nuke warning → both cases fail with "Recycled", restored from git), suite green.
+- Final: fixed Important #6 C:\Users (and e.g. a OneDrive folder holding a redirected Documents) could be ticked, taking your user folder with it — labels of folders Windows uses are Protected and mark their ancestors like System items, in the walker and when a saved scan is relabeled; Explorer's tooltip says "Holds files or folders Windows needs" — Folder_holding_a_folder_Windows_uses_cannot_be_selected RED→GREEN, suite green; seen in the app (Users checkbox disabled on a C:\ scan).
+
+## Deferred minors
+
+Smaller findings from the final review, left for a later phase:
+
+- cancel isn't re-checked before originals are removed, so a cancel during the last copy still completes the move (MoveExecutor Step 2).
+- Step 1's title counts ticked items that have problems; design 5 counts only what will go.
+- progress counts paths, not items ("Moving 1 of 315" after "Move 5 items").
+- Old downloads doesn't exclude OneDrive online-only items (recycling a placeholder removes the cloud copy and frees nothing).
+- "Keeping X" isn't enforced across groups (a version group's newest file can be in Old downloads; ticking both removes every version).
+- the kept duplicate isn't re-checked before its copies go (if it was deleted since hashing, the copies are the last ones; they still go only to the Recycle Bin).
+- one path's pre-check problem skips the whole row, and the warning cites the row's total.
+- an unexpected exception from a COM call aborts the whole run (no scan update, dialog back at Step 1); catch per item as Failed.
+- the window can be closed mid-run; a cross-drive copy in flight leaves a half-written file under its real name (originals intact). Copy to a temporary name, rename after the check, and block close while running.
+- TreeUpdate.MoveInto keeps old labels, so a moved cache still shows as a safe cache at its new place.
+- a same-drive folder rename with a file open inside shows "Skipped: needs admin" instead of "In use".
+- "every original was kept" can be untrue when same-drive renames in the same plan already moved (needs mount points).
+- the not-enough-space text sums SizeOnDisk while the check uses Max(SizeOnDisk, LogicalSize).
+- re-saved results are stamped with now, so Recent scans shows old data as scanned today.
+- Task 10's "copying carries on after a failure" could stop at the first failure instead, saving time and leftover copies.

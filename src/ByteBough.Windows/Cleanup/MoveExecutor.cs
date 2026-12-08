@@ -332,28 +332,94 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
                 return Outcome(item, node, OutcomeKind.CopiedOriginalKept, copy, "It changed while it was being copied, so the original was kept.");
             }
 
-            if (Directory.Exists(path))
-            {
-                var folder = new DirectoryInfo(path);
-                MakeWritable(folder);
-                foreach (var info in folder.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, RecurseSubdirectories = true }))
-                {
-                    MakeWritable(info);
-                }
-
-                Directory.Delete(path, recursive: true);
-            }
-            else
-            {
-                MakeWritable(new FileInfo(path));
-                File.Delete(path);
-            }
-
-            return Outcome(item, node, OutcomeKind.Moved, copy);
+            return RemoveCopied(path, original)
+                ? Outcome(item, node, OutcomeKind.Moved, copy)
+                : Outcome(item, node, OutcomeKind.CopiedOriginalKept, copy,
+                    "Part of it changed or couldn't be removed while it was being moved, so that part stayed where it was.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return Outcome(item, node, OutcomeKind.CopiedOriginalKept, copy, $"The original couldn't be removed: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Removes exactly what was copied. Each file goes only if it still has the length and date it had when it was
+    /// copied, checked right before it goes; then each folder, deepest first, only once it's empty. Anything added
+    /// or changed since then has no copy, so it stays. True when the whole original is gone.
+    /// </summary>
+    internal static bool RemoveCopied(string path, List<Entry> copied)
+    {
+        if (!Directory.Exists(path))
+        {
+            return copied is [{ IsFolder: false } file] && RemoveIfUnchanged(path, file);
+        }
+
+        var all = true;
+        foreach (var file in copied.Where(e => !e.IsFolder))
+        {
+            all &= RemoveIfUnchanged(Path.Join(path, file.RelativePath), file);
+        }
+
+        var folders = copied.Where(e => e.IsFolder)
+            .Select(e => Path.Join(path, e.RelativePath))
+            .OrderByDescending(p => p.Count(c => c == Path.DirectorySeparatorChar))
+            .Append(path);
+        foreach (var folder in folders)
+        {
+            all &= RemoveIfEmpty(folder);
+        }
+
+        return all;
+    }
+
+    private static bool RemoveIfUnchanged(string path, Entry copied)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+            {
+                return true; // already gone; its copy is safe
+            }
+
+            if (file.Length != copied.Length || file.LastWriteTimeUtc != copied.LastWriteUtc)
+            {
+                return false;
+            }
+
+            MakeWritable(file); // only now, so a file that stays keeps its ReadOnly
+            file.Delete();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool RemoveIfEmpty(string path)
+    {
+        try
+        {
+            var folder = new DirectoryInfo(path);
+            if (!folder.Exists)
+            {
+                return true;
+            }
+
+            if (folder.EnumerateFileSystemInfos("*", Everything).Any())
+            {
+                return false;
+            }
+
+            MakeWritable(folder);
+            folder.Delete(recursive: false);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -372,10 +438,10 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
     }
 
     /// <summary>One file or folder inside an item: where it is, its length and its last-write date (files only).</summary>
-    private sealed record Entry(string RelativePath, bool IsFolder, long Length, DateTime LastWriteUtc);
+    internal sealed record Entry(string RelativePath, bool IsFolder, long Length, DateTime LastWriteUtc);
 
     /// <summary>Every file and folder of an item, in name order. Refuses links to other folders.</summary>
-    private static List<Entry> Snapshot(string path)
+    internal static List<Entry> Snapshot(string path)
     {
         if (File.Exists(path))
         {

@@ -46,6 +46,48 @@ public class MoveExecutorTests
         Assert.Equal(20, new FileInfo(Path.Combine(moved, $"{name}-folder", "inside.txt")).Length);
     }
 
+    // Removing originals is the one permanent delete, so it removes exactly what was copied: something added
+    // or changed after the copy was checked has no copy, and stays.
+    [Fact]
+    public void Removing_an_original_deletes_only_what_was_copied()
+    {
+        using var temp = new TempFolder();
+        var name = TestName();
+        var copied = temp.File($@"{name}\copied.txt", 10);
+        var readOnly = temp.File($@"{name}\sub\read-only.txt", 5);
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+        var changed = temp.File($@"{name}\sub\changed.txt", 20);
+        var snapshot = MoveExecutor.Snapshot(temp.PathOf(name));
+
+        var added = temp.File($@"{name}\sub\added-later.txt", 30);
+        File.AppendAllText(changed, "more");
+
+        Assert.False(MoveExecutor.RemoveCopied(temp.PathOf(name), snapshot));
+        Assert.False(File.Exists(copied));
+        Assert.False(File.Exists(readOnly));
+        Assert.True(File.Exists(added));
+        Assert.True(File.Exists(changed));
+        Assert.Equal(24, new FileInfo(changed).Length);
+    }
+
+    [Fact]
+    public void Removing_an_unchanged_original_removes_all_of_it()
+    {
+        using var temp = new TempFolder();
+        var name = TestName();
+        temp.File($@"{name}\a.txt", 10);
+        temp.File($@"{name}\empty\deeper\b.txt", 20);
+        Directory.CreateDirectory(temp.PathOf($@"{name}\empty-folder"));
+        var file = temp.File($"{name}.txt", 7);
+        var folderSnapshot = MoveExecutor.Snapshot(temp.PathOf(name));
+        var fileSnapshot = MoveExecutor.Snapshot(file);
+
+        Assert.True(MoveExecutor.RemoveCopied(temp.PathOf(name), folderSnapshot));
+        Assert.True(MoveExecutor.RemoveCopied(file, fileSnapshot));
+        Assert.False(Directory.Exists(temp.PathOf(name)));
+        Assert.False(File.Exists(file));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -45,6 +45,9 @@ public sealed class ScanSession
     /// <summary>Finishes when the scan completes or is cancelled. The tree stays usable either way.</summary>
     public Task<ScanOutcome> Completion { get; internal set; } = null!; // set by the walker before Start returns
 
+    /// <summary>True only when the scan finished and read everything (not cancelled, not failed).</summary>
+    public bool IsFullyScanned => Completion is { IsCompletedSuccessfully: true, Result: ScanOutcome.Completed };
+
     public TimeSpan Elapsed => _stopwatch.Elapsed;
 
     public ScanProgress GetProgress() => new(

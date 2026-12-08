@@ -142,7 +142,7 @@ public static class SuggestionsBuilder
                 : string.Join(", ", places);
 
             items.Add(new SuggestionItem($"{keep.Name} ({nodes.Count + 1} copies)", $"Keeping {keptText} · removing {removing}",
-                nodes, SuggestionNodes.SizeOf(nodes)));
+                nodes, SuggestionNodes.SizeOf(nodes), CopiesOf: keep.Name));
             for (var node = keep; node is not null; node = node.Parent)
             {
                 kept.Add(node);

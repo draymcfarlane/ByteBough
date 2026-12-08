@@ -21,7 +21,7 @@ public static class TreeLabeler
         {
             node.ClearContainsSystem();
             node.Label = node.Kind == NodeKind.UnreadableSpace ? DirectoryWalker.UnreadableSpaceLabel : labeler.LabelFor(node);
-            if (node.Label.Kind == LabelKind.System)
+            if (node.Label.Kind == LabelKind.System || node.Label.Protected)
             {
                 node.MarkAncestorsContainSystem();
             }

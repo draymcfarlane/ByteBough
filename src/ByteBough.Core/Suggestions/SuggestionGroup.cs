@@ -15,7 +15,8 @@ public enum SuggestionKind
 
 /// <summary>One row on the Suggestions page: ticking it ticks all of <paramref name="Nodes"/>.</summary>
 /// <param name="Size">The space the nodes take, counting each once.</param>
-public sealed record SuggestionItem(string Title, string Detail, IReadOnlyList<ScanNode> Nodes, long Size);
+/// <param name="CopiesOf">For duplicates, the kept copy's name: clean-up lists the row as "2 copies of photo.jpg".</param>
+public sealed record SuggestionItem(string Title, string Detail, IReadOnlyList<ScanNode> Nodes, long Size, string? CopiesOf = null);
 
 /// <param name="Size">The space the group's items take, counting each node once.</param>
 public sealed record SuggestionGroup(SuggestionKind Kind, string Chip, string Description, IReadOnlyList<SuggestionItem> Items, long Size);

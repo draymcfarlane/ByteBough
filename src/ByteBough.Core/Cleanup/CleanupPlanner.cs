@@ -28,15 +28,17 @@ public static class CleanupPlanner
     /// </summary>
     public static IReadOnlyList<CleanupItem> FromTicks(SuggestionTicks ticks)
     {
-        var rows = ticks.Items.Select(item => (item.Title, Nodes: item.Nodes.Where(Selection.CanSelect).ToList())).ToList();
+        var rows = ticks.Items.Select(item => (Item: item, Nodes: item.Nodes.Where(Selection.CanSelect).ToList())).ToList();
         var unclaimed = new HashSet<ScanNode>(SuggestionNodes.TopMost(rows.SelectMany(r => r.Nodes)), ReferenceEqualityComparer.Instance);
 
         var items = new List<CleanupItem>();
-        foreach (var (title, nodes) in rows)
+        foreach (var (item, nodes) in rows)
         {
             var mine = nodes.Where(unclaimed.Remove).ToList();
             if (mine.Count > 0)
             {
+                // The review and the Result page show the title alone, so a duplicate row names only what goes.
+                var title = item.CopiesOf is { } kept ? CleanupWording.CopiesOf(mine.Count, kept) : item.Title;
                 items.Add(new CleanupItem(title, mine, mine.Sum(n => n.SizeOnDisk)));
             }
         }

@@ -191,7 +191,7 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
 
                 // Labeled after its parent (which was labeled when it was found) and before its own children.
                 child.Label = _labeler.LabelFor(child);
-                if (child.Label.Kind == LabelKind.System)
+                if (child.Label.Kind == LabelKind.System || child.Label.Protected)
                 {
                     child.MarkAncestorsContainSystem();
                 }

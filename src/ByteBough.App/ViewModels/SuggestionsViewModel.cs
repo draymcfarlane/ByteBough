@@ -143,7 +143,8 @@ public sealed partial class SuggestionsViewModel(
         }
     }
 
-    private bool CanCleanUp() => _ticks.Count > 0 && !cleanups.IsRunning;
+    // Only on a scan that read everything (see ExplorerViewModel.CanCleanUp).
+    private bool CanCleanUp() => _ticks.Count > 0 && _session is { IsFullyScanned: true } && !cleanups.IsRunning;
 
     public void ChooseFilter(SuggestionFilterViewModel chosen)
     {
@@ -355,6 +356,11 @@ public sealed partial class SuggestionsViewModel(
             _ => string.Create(CultureInfo.InvariantCulture, $"{CountFormat.Full(count)} items selected"),
         };
         SelectionDetailText = count > 0 ? $" · {ByteSize.Format(_ticks.TotalSize)}" : "";
+        if (_session is { IsFullyScanned: false, Completion.IsCompleted: true })
+        {
+            SelectionDetailText += " · The scan didn't finish, so rescan to clean up";
+        }
+
         CleanUpCommand.NotifyCanExecuteChanged();
     }
 }

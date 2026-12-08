@@ -81,7 +81,10 @@ public sealed class ScanNode
         internal set => _couldNotRead = value;
     }
 
-    /// <summary>True when a System item is somewhere below this folder, so the folder can't be ticked.</summary>
+    /// <summary>
+    /// True when a System item, or a folder Windows uses (<see cref="Labels.Label.Protected"/>), is somewhere below
+    /// this folder, so the folder can't be ticked.
+    /// </summary>
     public bool ContainsSystem => _containsSystem;
 
     /// <summary>Contents of a folder, in the order the file system listed them. Empty until the folder is read.</summary>

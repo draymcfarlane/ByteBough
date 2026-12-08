@@ -46,6 +46,24 @@ public class CleanupPlannerTests
         Assert.Equal([5 * MB, 4 * MB], items.Select(i => i.Size));
     }
 
+    // The review and the Result page show the title alone, so a duplicate row names only what goes:
+    // "holiday.mov (3 copies)" there would read as all three going, kept copy included.
+    [Fact]
+    public async Task Duplicate_rows_are_titled_by_the_copies_that_go()
+    {
+        await ScanAsync();
+        var both = Row("photo.jpg (3 copies)", @"Users\you\Documents\photo (1).jpg", @"Users\you\Downloads\old-project\report_v1.docx") with { CopiesOf = "photo.jpg" };
+        var ticks = new SuggestionTicks();
+        ticks.Tick(both);
+        Assert.Equal("2 copies of photo.jpg", Assert.Single(CleanupPlanner.FromTicks(ticks)).Title);
+
+        // One of its copies went with an earlier row, so this row removes only one.
+        var first = new SuggestionTicks();
+        first.Tick(Row("1 file", @"Users\you\Downloads\old-project"));
+        first.Tick(both);
+        Assert.Equal(["1 file", "1 copy of photo.jpg"], CleanupPlanner.FromTicks(first).Select(i => i.Title));
+    }
+
     [Fact]
     public async Task Unselectable_nodes_never_enter_a_plan()
     {

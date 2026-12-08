@@ -1,5 +1,6 @@
 using ByteBough.Core.Explorer;
 using ByteBough.Core.Formatting;
+using ByteBough.Core.Labels;
 using ByteBough.Core.Scanning;
 using ByteBough.Core.Scans;
 using ByteBough.Core.Tests.Fakes;
@@ -39,6 +40,35 @@ public class SelectionTests
 
         Assert.False(Selection.CanSelect(root)); // C:\ holds Windows
         Assert.False(new Selection().TryAdd(root));
+    }
+
+    // Windows' own folders can't be ticked as a whole, and neither can a folder holding one: ticking C:\Users
+    // would take your user folder with it, and ticking OneDrive would take a Documents folder moved into it.
+    [Fact]
+    public async Task Folder_holding_a_folder_Windows_uses_cannot_be_selected()
+    {
+        var folders = TestFolders.You with { Documents = @"C:\Users\you\OneDrive\Documents" };
+        var labeler = new LabelEngine(RuleSet.LoadBuiltIn(), folders, []);
+        var root = await RootOf(new FakeDrive()
+            .File(@"Users\you\OneDrive\Documents\report.docx", MB)
+            .File(@"Users\you\OneDrive\notes.txt", MB)
+            .File(@"Users\you\projects\a.txt", MB)
+            .File(@"Users\Public\shared.txt", MB), labeler);
+
+        void Check()
+        {
+            Assert.False(Selection.CanSelect(Find(root, "Users")));
+            Assert.False(Selection.CanSelect(Find(root, @"Users\you")));
+            Assert.False(Selection.CanSelect(Find(root, @"Users\you\OneDrive")));
+            Assert.False(Selection.CanSelect(Find(root, @"Users\you\OneDrive\Documents")));
+            Assert.True(Selection.CanSelect(Find(root, @"Users\you\OneDrive\notes.txt")));
+            Assert.True(Selection.CanSelect(Find(root, @"Users\you\projects")));
+            Assert.True(Selection.CanSelect(Find(root, @"Users\Public")));
+        }
+
+        Check();
+        TreeLabeler.Apply(root, labeler); // a reopened scan is labeled again
+        Check();
     }
 
     [Fact]

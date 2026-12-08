@@ -136,7 +136,7 @@ public sealed partial class TreeRowViewModel : ObservableObject
     private static string? WhyNotSelectable(ScanNode node, bool coveredByFolder) => node switch
     {
         { Kind: NodeKind.UnreadableSpace } or { Label.Kind: LabelKind.System } => "System items can't be selected.",
-        { ContainsSystem: true } => "Holds Windows files, so it can't be selected as a whole. Open it to pick items inside.",
+        { ContainsSystem: true } => "Holds files or folders Windows needs, so it can't be selected as a whole. Open it to pick items inside.",
         { CouldNotRead: true } => "ByteBough couldn't read this folder, so it can't be selected.",
         _ when !node.Label.Selectable => "This item can't be selected.",
         _ when coveredByFolder => "Included because the folder it's in is selected.",

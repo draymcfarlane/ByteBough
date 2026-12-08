@@ -71,7 +71,7 @@ public static class CleanupWording
     /// <summary>"Freed 10.7 GB on C:", "Moved 10.7 GB to E:\Archive", or "Nothing was cleaned up" / "Nothing was moved".</summary>
     public static string ResultTitle(CleanupDestination destination, string? folder, string drive, CleanupSummary summary)
     {
-        if (summary.Done == 0)
+        if (!summary.AnythingWent)
         {
             return destination == CleanupDestination.RecycleBin ? "Nothing was cleaned up" : "Nothing was moved";
         }
@@ -98,16 +98,38 @@ public static class CleanupWording
             return $"{failed} {kept} in {folder}.";
         }
 
-        if (summary.Done == 0)
+        if (!summary.AnythingWent)
         {
             return $"{Items(summary.Skipped)} skipped";
         }
 
-        var done = destination == CleanupDestination.RecycleBin
-            ? $"{Items(summary.Done)} moved to the Recycle Bin"
-            : $"{Items(summary.Done)} moved";
-        return summary.Skipped > 0 ? $"{done} · {CountFormat.Full(summary.Skipped)} skipped" : done;
+        var where = destination == CleanupDestination.RecycleBin ? " to the Recycle Bin" : "";
+        var parts = new List<string>();
+        if (summary.Done > 0)
+        {
+            parts.Add($"{Items(summary.Done)} moved{where}");
+        }
+
+        if (summary.Partly > 0)
+        {
+            parts.Add(summary.Done > 0 ? $"{CountFormat.Full(summary.Partly)} partly" : $"{Items(summary.Partly)} partly moved{where}");
+        }
+
+        if (summary.Skipped > 0)
+        {
+            parts.Add($"{CountFormat.Full(summary.Skipped)} skipped");
+        }
+
+        return string.Join(" · ", parts);
     }
+
+    /// <summary>A duplicate row in the review and on the Result page: "2 copies of photo.jpg" (the kept one isn't counted).</summary>
+    public static string CopiesOf(int count, string keptName) =>
+        count == 1 ? $"1 copy of {keptName}" : $"{CountFormat.Full(count)} copies of {keptName}";
+
+    /// <summary>The chip for an item where only some paths went; the log says what stopped the rest.</summary>
+    public static string PartlyChip(CleanupDestination destination) =>
+        destination == CleanupDestination.RecycleBin ? "Partly in Recycle Bin" : "Partly moved";
 
     public static string Chip(OutcomeKind kind) => kind switch
     {

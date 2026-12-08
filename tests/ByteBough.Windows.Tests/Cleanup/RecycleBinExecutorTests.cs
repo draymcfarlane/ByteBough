@@ -183,22 +183,28 @@ public class RecycleBinExecutorTests
         Assert.True(File.Exists(temp.PathOf($"{name}.txt")));
     }
 
-    // The guard: Windows can't recycle on a subst drive, so "recycle" there would delete permanently.
-    [Fact]
-    public async Task Drive_without_a_Recycle_Bin_skips_instead_of_deleting()
+    // The guard: Windows can't recycle on a subst drive, so "recycle" there would delete permanently. The
+    // pre-checks can't read a subst drive's limits, so the guard is all that stands in the way, for files and
+    // for folders (caches and temp folders are the usual picks), and nothing inside a folder may go first.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Drive_without_a_Recycle_Bin_skips_instead_of_deleting(bool folder)
     {
         using var temp = new TempFolder();
         using var logs = new TempFolder();
         var name = TestName();
-        var file = temp.File($@"ByteBough-Playground\{name}.txt", 10);
+        var item = folder ? $"{name}-folder" : $"{name}.txt";
+        var file = temp.File(folder ? $@"ByteBough-Playground\{item}\inside.txt" : $@"ByteBough-Playground\{item}", 10);
         using var drive = SubstDrive.Map(temp.Root);
         var root = await ScanAsync(drive.Root + "ByteBough-Playground");
         var playgroundOnDrive = CleanupLock.Development(drive.Root, @"C:\nowhere");
 
-        var outcome = Assert.Single(await RunAsync(Plan(root, $"{name}.txt"), new CleanupLog(logs.Root), playgroundOnDrive));
+        var outcome = Assert.Single(await RunAsync(Plan(root, item), new CleanupLog(logs.Root), playgroundOnDrive));
 
         Assert.Equal(OutcomeKind.SkippedNoRecycleBin, outcome.Kind);
         Assert.True(File.Exists(file));
+        Assert.Equal(10, new FileInfo(file).Length);
     }
 
     [Fact]

@@ -160,10 +160,12 @@ public class SuggestionsBuilderTests
                 Assert.Equal("ubuntu-24.04.iso (2 copies)", ubuntu.Title);
                 Assert.Equal(@"Keeping Downloads\ubuntu-24.04.iso · removing Desktop\ubuntu-24.04 (1).iso", ubuntu.Detail);
                 Assert.Equal(20 * MB, ubuntu.Size);
+                Assert.Equal("ubuntu-24.04.iso", ubuntu.CopiesOf);
             },
             photo =>
             {
                 Assert.Equal("IMG_2041.jpg (3 copies)", photo.Title);
+                Assert.Equal("IMG_2041.jpg", photo.CopiesOf);
                 Assert.Equal(@"Keeping Pictures\2026 · removing 2 copies in Downloads", photo.Detail);
                 Assert.Equal(6 * MB, photo.Size);
             });

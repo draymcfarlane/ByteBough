@@ -285,9 +285,9 @@ public sealed partial class ExplorerViewModel(
         }
     }
 
-    // Once the scan has finished: until then sizes are still growing and folders still filling in.
-    private bool CanCleanUp() =>
-        HasSelection && _session is { Completion.IsCompleted: true, Completion.IsFaulted: false } && !cleanups.IsRunning;
+    // Only once the scan read everything: while it runs, or after it was cancelled or failed, folders it
+    // hadn't read yet look empty and selectable even when they hold System items, and sizes are too small.
+    private bool CanCleanUp() => HasSelection && _session is { IsFullyScanned: true } && !cleanups.IsRunning;
 
     [RelayCommand]
     private void GoHome() => navigation.Navigate(PageKeys.Home);
@@ -438,9 +438,9 @@ public sealed partial class ExplorerViewModel(
         (HasNote, NoteText, NoteSeverity) = completion switch
         {
             { IsCompleted: false } => (true, "Still scanning. Sizes update every second.", InfoBarSeverity.Informational),
-            { IsFaulted: true } => (true, "The scan stopped because of an error, so sizes are incomplete.", InfoBarSeverity.Error),
+            { IsFaulted: true } => (true, "The scan stopped because of an error, so sizes are incomplete. Rescan to clean up.", InfoBarSeverity.Error),
             { IsCanceled: true } or { Result: ScanOutcome.Cancelled } =>
-                (true, "Scan cancelled, sizes are incomplete.", InfoBarSeverity.Warning),
+                (true, "Scan cancelled, sizes are incomplete. Rescan to clean up.", InfoBarSeverity.Warning),
             _ => (false, "", InfoBarSeverity.Informational),
         };
     }
