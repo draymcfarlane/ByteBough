@@ -6,6 +6,7 @@ It scans drives and folders, labels what it finds, suggests what you could clear
 ## Install
 1. Download `ByteBough-Setup.exe` from the [Releases page](https://github.com/draymcfarlane/ByteBough/releases).
 2. Run it. By default it installs for your account only, so it doesn't need admin (you can choose to install for everyone instead).
+3. Pick where to install it. Any local drive works; your settings, saved scans and the clean-up log stay in `%LOCALAPPDATA%\ByteBough` either way. Updates go into the same folder. To move ByteBough later, uninstall it and install it again.
 
 **"Windows protected your PC"**: the installer isn't code-signed yet, so Microsoft Defender SmartScreen warns about it. Click **More info**, check the publisher line says *Unknown publisher* and the file came from the Releases page above, then click **Run anyway**. Each release also has `ByteBough-Setup.exe.sha256` if you want to check the download:
 

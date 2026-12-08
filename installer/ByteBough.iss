@@ -30,6 +30,10 @@ AppSupportURL=https://github.com/draymcfarlane/ByteBough/issues
 VersionInfoVersion={#NumericVersion}
 ; {autopf} is "Program Files" for an all-users install, or %LOCALAPPDATA%\Programs for "just me".
 DefaultDirName={autopf}\ByteBough
+; A first install asks where to put ByteBough (any local drive works; settings and saved scans live in
+; %LOCALAPPDATA%\ByteBough either way). Updates go into the same folder without asking, so they never
+; leave an old copy behind. To move ByteBough, uninstall it and install again.
+DisableDirPage=auto
 DisableProgramGroupPage=yes
 ; Installs for the current user without admin; the first page offers "install for all users" too.
 PrivilegesRequired=lowest
@@ -71,4 +75,41 @@ Filename: "{app}\ByteBough.exe"; Flags: nowait runasoriginaluser; Check: Relaunc
 function RelaunchAfterUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+// True when Setup can create a folder where the chosen one would go. The chosen folder usually doesn't
+// exist yet, so this tries the nearest folder above it that does. (A folder, not a file: Windows lets
+// anyone make folders in C:\ but not files.)
+function CanCreateFolderIn(Dir: String): Boolean;
+var
+  Parent, Probe: String;
+begin
+  Result := False;
+  while not DirExists(Dir) do
+  begin
+    Parent := ExtractFileDir(Dir);
+    if (Parent = '') or (Parent = Dir) then
+      Exit;
+    Dir := Parent;
+  end;
+  Probe := AddBackslash(Dir) + 'ByteBough-setup-check.tmp';
+  RemoveDir(Probe);
+  Result := CreateDir(Probe);
+  if Result then
+    RemoveDir(Probe);
+end;
+
+// A "just me" install runs without admin rights, so it can't write to folders like C:\Program Files.
+// Say so on the folder page, before anything is copied, instead of failing halfway with "Access is denied".
+// (Silent installs pass through here too and stop with this message in the log.)
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpSelectDir) and not IsAdminInstallMode and not CanCreateFolderIn(WizardDirValue) then
+  begin
+    SuppressibleMsgBox('Windows only lets administrators install into this folder:' + #13#10 + WizardDirValue + #13#10#13#10 +
+      'Choose a different folder, or close Setup, run it again and choose "Install for all users".',
+      mbError, MB_OK, IDOK);
+    Result := False;
+  end;
 end;
