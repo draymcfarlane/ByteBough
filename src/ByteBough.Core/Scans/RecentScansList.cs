@@ -48,14 +48,15 @@ public sealed class RecentScansList
     public string ToJson() => JsonSerializer.Serialize(new StoredFile(1, _items), JsonOptions);
 
     /// <summary>
-    /// Puts <paramref name="scan"/> first. Returns the entries that left the list (an older scan of the same
+    /// Puts <paramref name="scan"/> in date order: first, unless it's results saved again after a clean-up. Returns the entries that left the list (an older scan of the same
     /// path, or the oldest when there are more than <see cref="MaxItems"/>), so their result files can go too.
     /// </summary>
     public IReadOnlyList<RecentScan> Add(RecentScan scan)
     {
         var dropped = _items.Where(s => string.Equals(Key(s.Path), Key(scan.Path), StringComparison.OrdinalIgnoreCase)).ToList();
         _items.RemoveAll(dropped.Contains);
-        _items.Insert(0, scan);
+        var at = _items.FindIndex(s => s.ScannedUtc <= scan.ScannedUtc);
+        _items.Insert(at < 0 ? _items.Count : at, scan);
 
         while (_items.Count > MaxItems)
         {

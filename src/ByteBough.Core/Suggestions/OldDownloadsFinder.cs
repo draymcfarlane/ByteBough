@@ -41,6 +41,12 @@ public static partial class OldDownloadsFinder
                 continue;
             }
 
+            // Recycling an online-only file removes the cloud copy and frees nothing here.
+            if (OnlyInTheCloud(item))
+            {
+                continue;
+            }
+
             if (item.Kind == NodeKind.File && InstalledAppFor(item.Name, apps) is not null)
             {
                 installers.Add(item);
@@ -52,6 +58,45 @@ public static partial class OldDownloadsFinder
         }
 
         return new OldDownloads(LargestFirst(installers), LargestFirst(otherOld), cutoff, lastAccessTracked);
+    }
+
+    /// <summary>An online-only file, or a folder whose files are all online-only (or that is itself).</summary>
+    private static bool OnlyInTheCloud(ScanNode item)
+    {
+        if (CloudFiles.IsOnlineOnly(item))
+        {
+            return true;
+        }
+
+        if (!item.IsFolder)
+        {
+            return false;
+        }
+
+        var anyFile = false;
+        var stack = new Stack<ScanNode>();
+        stack.Push(item);
+        while (stack.Count > 0)
+        {
+            foreach (var child in stack.Pop().Children)
+            {
+                if (child.IsFolder)
+                {
+                    stack.Push(child);
+                }
+                else if (child.Kind == NodeKind.File)
+                {
+                    if (!CloudFiles.IsOnlineOnly(child))
+                    {
+                        return false;
+                    }
+
+                    anyFile = true;
+                }
+            }
+        }
+
+        return anyFile;
     }
 
     /// <summary>

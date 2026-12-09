@@ -13,6 +13,9 @@ public sealed partial class RecentScanViewModel(RecentScan scan, bool hasResults
 
     public string When => RelativeDate.Describe(scan.ScannedUtc.ToLocalTime(), DateTime.Now);
 
+    /// <summary>The scan was cancelled before it read everything: "Partial scan".</summary>
+    public bool IsPartial => scan.Partial;
+
     public string SizeAndFiles =>
         $"{ByteSize.Format(scan.SizeOnDisk)} · {CountFormat.Compact(scan.Files)} {(scan.Files == 1 ? "file" : "files")}";
 

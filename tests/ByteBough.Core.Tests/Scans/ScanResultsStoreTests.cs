@@ -204,4 +204,38 @@ public sealed class ScanResultsStoreTests : IDisposable
 
         Assert.Equal(new FileInfo(a.ResultFile!).Length + new FileInfo(b.ResultFile!).Length, store.SavedBytes());
     }
+
+    // A clean-up saves the updated tree again. Home should still say when the scan was made.
+    [Fact]
+    public async Task Resaving_keeps_the_scan_date()
+    {
+        var store = new ScanResultsStore(AppData);
+        var first = store.Record(Header(@"D:\", 0), await SmallTree(), Full);
+        store.Record(Header(@"C:\", 5), await SmallTree(), Full);
+        var saved = store.Open(first)!.Value;
+        var session = ScanSession.FromSaved(new ScanRequest(@"D:\", ExpectedBytes: null, MaxParallelism: 1),
+            saved.Root, saved.Header.Outcome, saved.Header.ScannedUtc);
+
+        var resaved = store.Record(ScanResultHeader.For(session), session.Root, Full);
+
+        Assert.Equal(Start, resaved.ScannedUtc);
+        Assert.Equal(Start, store.Open(resaved)?.Header.ScannedUtc);
+        Assert.Equal(first.ResultFile, resaved.ResultFile);
+        Assert.Equal([@"C:\", @"D:\"], store.Recent.Select(s => s.Path)); // still in date order
+        Assert.Equal([@"C:\", @"D:\"], new ScanResultsStore(AppData).Recent.Select(s => s.Path));
+    }
+
+    [Fact]
+    public async Task Recent_scans_say_when_a_scan_did_not_finish()
+    {
+        var store = new ScanResultsStore(AppData);
+        store.Record(Header(@"C:\", 0, ScanOutcome.Cancelled), await SmallTree(), Full);
+        store.Record(Header(@"D:\", 1), await SmallTree(), new AppSettings(SaveFullResults: false));
+
+        Assert.Equal([(@"D:\", false), (@"C:\", true)], store.Recent.Select(s => (s.Path, s.Partial)));
+
+        // The next app start reads it back.
+        var reopened = new ScanResultsStore(AppData).Recent;
+        Assert.Equal([(@"D:\", false), (@"C:\", true)], reopened.Select(s => (s.Path, s.Partial)));
+    }
 }

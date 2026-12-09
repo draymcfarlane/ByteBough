@@ -6,7 +6,16 @@ using ByteBough.Core.Scanning;
 namespace ByteBough.Core.Scans;
 
 /// <summary>What a saved results file says about its scan.</summary>
-public sealed record ScanResultHeader(int FormatVersion, string RootPath, DateTime ScannedUtc, long? ExpectedBytes, ScanOutcome Outcome);
+public sealed record ScanResultHeader(int FormatVersion, string RootPath, DateTime ScannedUtc, long? ExpectedBytes, ScanOutcome Outcome)
+{
+    /// <summary>
+    /// The header for saving a finished scan, dated when the scan finished, so saving it again after a clean-up
+    /// keeps its date. Call only once <see cref="ScanSession.Completion"/> has finished.
+    /// </summary>
+    public static ScanResultHeader For(ScanSession session) =>
+        new(ScanResultFile.CurrentVersion, session.Request.RootPath, session.ScannedUtc ?? DateTime.UtcNow,
+            session.Request.ExpectedBytes, session.Completion.Result);
+}
 
 /// <summary>
 /// Saves a whole scan tree to a <c>.bbscan</c> file and reads it back.

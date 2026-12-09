@@ -202,8 +202,8 @@ public sealed partial class CleanupService(
             return;
         }
 
-        var header = new ScanResultHeader(ScanResultFile.CurrentVersion, session.Request.RootPath, DateTime.UtcNow,
-            session.Request.ExpectedBytes, session.Completion.Result);
+        // Dated when the scan was made, so Home doesn't call an old scan "Today".
+        var header = ScanResultHeader.For(session);
         var current = settings.Current;
         await Task.Run(() => results.Record(header, session.Root, current));
     }

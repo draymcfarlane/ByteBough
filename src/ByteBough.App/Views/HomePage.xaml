@@ -145,12 +145,31 @@
                                         <ColumnDefinition Width="140" />
                                         <ColumnDefinition Width="110" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock
-                                        VerticalAlignment="Center"
-                                        FontWeight="Medium"
-                                        Text="{x:Bind Path}"
-                                        TextTrimming="CharacterEllipsis"
-                                        ToolTipService.ToolTip="{x:Bind Path}" />
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontWeight="Medium"
+                                            Text="{x:Bind Path}"
+                                            TextTrimming="CharacterEllipsis"
+                                            ToolTipService.ToolTip="{x:Bind Path}" />
+                                        <!--  A cancelled scan: its sizes are incomplete.  -->
+                                        <Border
+                                            Grid.Column="1"
+                                            Padding="8,2"
+                                            VerticalAlignment="Center"
+                                            CornerRadius="4"
+                                            Style="{StaticResource WarningChipStyle}"
+                                            Visibility="{x:Bind IsPartial}">
+                                            <TextBlock
+                                                FontSize="12"
+                                                Style="{StaticResource WarningChipTextStyle}"
+                                                Text="Partial scan" />
+                                        </Border>
+                                    </Grid>
                                     <TextBlock
                                         Grid.Column="1"
                                         VerticalAlignment="Center"

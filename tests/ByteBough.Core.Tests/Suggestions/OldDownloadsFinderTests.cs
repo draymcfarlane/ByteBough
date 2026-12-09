@@ -176,4 +176,25 @@ public class OldDownloadsFinderTests
 
     private async Task<OldDownloads> FindAsync(bool lastAccessTracked) =>
         OldDownloadsFinder.Find(await TestScan.RootOf(_drive, new StubLabeler()), TestFolders.You, Apps, Now, lastAccessTracked);
+
+    // Recycling an online-only file removes the cloud copy and frees nothing here. A folder of them is the same;
+    // a folder with some files on this PC still frees those.
+    [Fact]
+    public async Task Online_only_downloads_are_not_old_downloads()
+    {
+        const FileAttributes RecallOnDataAccess = (FileAttributes)0x400000;
+        var old = Now.AddMonths(-20);
+        _drive.File(@"Users\you\Downloads\cloud.zip", 0, logicalSize: 50 * MB, lastWriteUtc: old, attributes: RecallOnDataAccess);
+        _drive.File(@"Users\you\Downloads\SteamSetup.exe", 0, logicalSize: 2 * MB, lastWriteUtc: old, attributes: RecallOnDataAccess);
+        _drive.File(@"Users\you\Downloads\cloud-photos\a.jpg", 0, logicalSize: 5 * MB, lastWriteUtc: old, attributes: RecallOnDataAccess);
+        _drive.File(@"Users\you\Downloads\cloud-photos\b.jpg", 0, logicalSize: 5 * MB, lastWriteUtc: old, attributes: FileAttributes.Offline);
+        _drive.File(@"Users\you\Downloads\mixed\a.jpg", 0, logicalSize: 5 * MB, lastWriteUtc: old, attributes: RecallOnDataAccess);
+        _drive.File(@"Users\you\Downloads\mixed\b.jpg", 5 * MB, lastWriteUtc: old);
+        _drive.File(@"Users\you\Downloads\local.zip", 6 * MB, lastWriteUtc: old);
+
+        var result = await FindAsync(lastAccessTracked: false);
+
+        Assert.Empty(result.Installers);
+        Assert.Equal(["local.zip", "mixed"], result.OtherOld.Select(n => n.Name));
+    }
 }

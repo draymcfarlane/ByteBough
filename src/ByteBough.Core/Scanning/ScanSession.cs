@@ -31,15 +31,18 @@ public sealed class ScanSession
     }
 
     /// <summary>A finished scan read back from a saved results file, so Explorer can show it like a fresh one.</summary>
-    public static ScanSession FromSaved(ScanRequest request, ScanNode root, ScanOutcome outcome)
+    public static ScanSession FromSaved(ScanRequest request, ScanNode root, ScanOutcome outcome, DateTime scannedUtc)
     {
-        var session = new ScanSession(request, root) { Completion = Task.FromResult(outcome) };
+        var session = new ScanSession(request, root) { Completion = Task.FromResult(outcome), ScannedUtc = scannedUtc };
         session.StopClock();
         session.AddFound(root.FileCount, root.FolderCount, root.SizeOnDisk, labeledBytes: 0);
         return session;
     }
 
     public ScanRequest Request { get; }
+
+    /// <summary>When the scan finished, or when a saved one was made: the date its results are saved with. Null while it runs.</summary>
+    public DateTime? ScannedUtc { get; private set; }
 
     public ScanNode Root { get; }
 
@@ -91,5 +94,9 @@ public sealed class ScanSession
 
     internal void AddUnreadableFolder() => Interlocked.Increment(ref _unreadableFolders);
 
-    internal void StopClock() => _stopwatch.Stop();
+    internal void StopClock()
+    {
+        _stopwatch.Stop();
+        ScannedUtc ??= DateTime.UtcNow;
+    }
 }

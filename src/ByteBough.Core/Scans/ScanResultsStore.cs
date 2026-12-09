@@ -45,7 +45,8 @@ public sealed class ScanResultsStore(string appDataFolder)
     public RecentScan Record(ScanResultHeader header, ScanNode root, AppSettings settings)
     {
         var resultFile = settings.SaveFullResults ? TryWriteResult(header, root, settings.ResultsFolder ?? DefaultResultsFolder) : null;
-        var scan = new RecentScan(header.RootPath, header.ScannedUtc, root.SizeOnDisk, root.FileCount, resultFile);
+        var scan = new RecentScan(header.RootPath, header.ScannedUtc, root.SizeOnDisk, root.FileCount, resultFile,
+            Partial: header.Outcome == ScanOutcome.Cancelled);
 
         lock (_lock)
         {

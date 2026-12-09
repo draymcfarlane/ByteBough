@@ -82,7 +82,7 @@ public sealed class ScanService(
 
             TreeLabeler.Apply(saved.Root, BuildLabeler(mineFolders));
             var request = new ScanRequest(saved.Header.RootPath, saved.Header.ExpectedBytes, MaxParallelism: 1);
-            return ScanSession.FromSaved(request, saved.Root, saved.Header.Outcome);
+            return ScanSession.FromSaved(request, saved.Root, saved.Header.Outcome, saved.Header.ScannedUtc);
         });
 
         if (session is not null)
@@ -101,16 +101,14 @@ public sealed class ScanService(
     {
         try
         {
-            var outcome = await session.Completion;
-            appState.KeepResults(session);
+            await session.Completion;
 
             // The quick suggestions (everything but duplicates) and their Explorer labels, right away (call 13).
             _ = suggestions.RefreshAsync(session);
 
             // Saving a whole drive takes a moment, so it happens in the background. Settings are read here,
             // on the UI thread, so a change made while saving applies to the next scan.
-            var header = new ScanResultHeader(ScanResultFile.CurrentVersion, session.Request.RootPath, DateTime.UtcNow,
-                session.Request.ExpectedBytes, outcome);
+            var header = ScanResultHeader.For(session);
             var current = settings.Current;
             await Task.Run(() => results.Record(header, session.Root, current));
         }

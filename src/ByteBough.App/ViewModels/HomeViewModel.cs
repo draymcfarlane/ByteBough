@@ -113,11 +113,6 @@ public sealed partial class HomeViewModel(
             {
                 IsOpeningResults = false;
             }
-
-            if (session is not null)
-            {
-                appState.KeepResults(session);
-            }
         }
 
         if (session is not null)

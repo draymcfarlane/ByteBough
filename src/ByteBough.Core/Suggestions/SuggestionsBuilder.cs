@@ -26,9 +26,14 @@ public static class SuggestionsBuilder
         var groups = new List<SuggestionGroup>();
         var verb = inputs.LastAccessTracked ? "opened" : "changed";
 
-        // The copies Duplicates rows keep, and the folders holding them. Later groups leave these out:
-        // ticking both rows would otherwise remove every copy, though the Duplicates row says one is kept.
+        // What a row keeps (the copy a Duplicates row keeps, the newest of each version group) and the folders
+        // holding it. No other group offers these: ticking both rows would otherwise remove what one says it keeps.
         var kept = new HashSet<ScanNode>(ReferenceEqualityComparer.Instance);
+        var versions = VersionGrouper.Find(root);
+        foreach (var group in versions)
+        {
+            Keep(kept, group.Newest);
+        }
 
         // Labels go on in this order and the first one wins: a duplicate is the surest call.
         AddGroup(groups, SuggestionKind.SafeCaches, "Safe caches", "Apps rebuild these when needed", SafeCaches(root, inputs));
@@ -39,7 +44,7 @@ public static class SuggestionsBuilder
         }
 
         AddGroup(groups, SuggestionKind.LikelyVersions, "Likely versions", "Guessed from names and dates. Check before removing",
-            LikelyVersions(root, inputs.NowUtc, labels, kept));
+            LikelyVersions(versions, inputs.NowUtc, labels, kept));
         AddGroup(groups, SuggestionKind.OldDownloads, "Old downloads", $"In Downloads and not {verb} in over a year",
             OldDownloads(root, inputs, verb, labels, kept));
 
@@ -47,7 +52,7 @@ public static class SuggestionsBuilder
         var couldFree = SuggestionNodes.SizeOf(suggested);
 
         AddGroup(groups, SuggestionKind.LargestFiles, "Largest files", "Your biggest files. Only you know if you still need them",
-            LargestFiles(root, suggested));
+            LargestFiles(root, suggested, kept));
 
         return new SuggestionsResult(root, groups, couldFree, labels);
     }
@@ -122,6 +127,7 @@ public static class SuggestionsBuilder
         var items = new List<SuggestionItem>();
         foreach (var group in groups)
         {
+            // A copy may be the newest of a version group: removing it is fine, since the kept copy has the same contents.
             var nodes = Selectable(group.Remove);
             if (nodes.Count == 0)
             {
@@ -143,10 +149,7 @@ public static class SuggestionsBuilder
 
             items.Add(new SuggestionItem($"{keep.Name} ({nodes.Count + 1} copies)", $"Keeping {keptText} · removing {removing}",
                 nodes, SuggestionNodes.SizeOf(nodes), CopiesOf: keep.Name) { Keep = keep });
-            for (var node = keep; node is not null; node = node.Parent)
-            {
-                kept.Add(node);
-            }
+            Keep(kept, keep);
 
             var reason = $"Same contents as {Relative(keep.FullPath, folders)}, which is kept.";
             foreach (var node in nodes)
@@ -158,11 +161,11 @@ public static class SuggestionsBuilder
         return LargestFirst(items);
     }
 
-    private static List<SuggestionItem> LikelyVersions(ScanNode root, DateTime nowUtc, Dictionary<ScanNode, Label> labels,
-        HashSet<ScanNode> kept)
+    private static List<SuggestionItem> LikelyVersions(IReadOnlyList<VersionGroup> versions, DateTime nowUtc,
+        Dictionary<ScanNode, Label> labels, HashSet<ScanNode> kept)
     {
         var items = new List<SuggestionItem>();
-        foreach (var group in VersionGrouper.Find(root))
+        foreach (var group in versions)
         {
             var nodes = Selectable(group.Older.Where(n => !kept.Contains(n)));
             if (nodes.Count == 0)
@@ -229,7 +232,7 @@ public static class SuggestionsBuilder
         return items;
     }
 
-    private static List<SuggestionItem> LargestFiles(ScanNode root, IReadOnlyList<ScanNode> suggested)
+    private static List<SuggestionItem> LargestFiles(ScanNode root, IReadOnlyList<ScanNode> suggested, HashSet<ScanNode> kept)
     {
         var alreadySuggested = new HashSet<ScanNode>(suggested, ReferenceEqualityComparer.Instance);
         var files = new List<ScanNode>();
@@ -248,7 +251,8 @@ public static class SuggestionsBuilder
                 }
                 else if (child.Kind == NodeKind.File && child.SizeOnDisk >= LargestFileMinimum && SuggestionNodes.IsYourFile(child)
                     && Selection.CanSelect(child)
-                    && !alreadySuggested.Contains(child) && !SuggestionNodes.HasAncestorIn(child, alreadySuggested))
+                    && !alreadySuggested.Contains(child) && !SuggestionNodes.HasAncestorIn(child, alreadySuggested)
+                    && !kept.Contains(child))
                 {
                     files.Add(child);
                 }
@@ -274,6 +278,15 @@ public static class SuggestionsBuilder
 
     /// <summary>Drops anything that can't be ticked, so System items never show up.</summary>
     private static List<ScanNode> Selectable(IEnumerable<ScanNode> nodes) => nodes.Where(Selection.CanSelect).ToList();
+
+    /// <summary>Marks <paramref name="node"/> and the folders holding it as kept.</summary>
+    private static void Keep(HashSet<ScanNode> kept, ScanNode node)
+    {
+        for (var n = node; n is not null; n = n.Parent)
+        {
+            kept.Add(n);
+        }
+    }
 
     private static void Relabel(Dictionary<ScanNode, Label> labels, ScanNode node, LabelKind kind, string chip, string reason)
     {

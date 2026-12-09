@@ -14,8 +14,9 @@ public class SuggestionsBuilderTests
         _c.Add(@"Users\you\AppData\Local\npm-cache\_cacache\index", 5 * MB);
         _c.Add(@"Users\you\Documents\disk.iso", 10 * MB);
         _c.Add(@"Users\you\Downloads\old-project\disk.iso", 10 * MB, daysOld: 600);
-        _c.Add(@"Users\you\Downloads\old-project\report_v1.docx", MB, daysOld: 610);
-        _c.Add(@"Users\you\Downloads\old-project\report_v2.docx", MB, daysOld: 600);
+        _c.Add(@"Users\you\Downloads\old-project\notes.txt", MB, daysOld: 610);
+        _c.Add(@"Users\you\Documents\report_v1.docx", MB, daysOld: 9);
+        _c.Add(@"Users\you\Documents\report_v2.docx", MB, daysOld: 8);
         await _c.ScanAsync();
 
         var result = _c.Build(duplicates: [_c.Duplicate(@"Users\you\Documents\disk.iso", @"Users\you\Downloads\old-project\disk.iso")]);
@@ -23,7 +24,7 @@ public class SuggestionsBuilderTests
         Assert.Equal(
             [SuggestionKind.SafeCaches, SuggestionKind.Duplicates, SuggestionKind.LikelyVersions, SuggestionKind.OldDownloads],
             result.Groups.Select(g => g.Kind));
-        // The npm cache, plus the old folder, which also holds the duplicate and the old version.
+        // The npm cache, the old version, and the old folder, which also holds the duplicate.
         Assert.Equal(17 * MB, result.CouldFree);
         Assert.Equal(@"C:\", result.RootPath);
     }
@@ -319,5 +320,28 @@ public class SuggestionsBuilderTests
         var item = Assert.Single(old.Items);
         Assert.Equal("1 file", item.Title);
         Assert.Equal([_c.Node(@"Users\you\Downloads\other.pdf")], item.Nodes);
+    }
+
+    // Ticking both rows would otherwise remove what one row says it keeps.
+    [Fact]
+    public async Task What_a_group_keeps_is_not_offered_elsewhere()
+    {
+        // Every version is over a year old: the newest is kept, so it isn't an old download.
+        _c.Add(@"Users\you\Downloads\budget_v1.xlsx", MB, daysOld: 500);
+        _c.Add(@"Users\you\Downloads\budget_v2.xlsx", MB, daysOld: 450);
+        // The newest version of a big video, and the copy a Duplicates row keeps, aren't offered as largest files.
+        _c.Add(@"Users\you\Videos\talk_v1.mp4", 300 * MB, daysOld: 20);
+        _c.Add(@"Users\you\Videos\talk_v2.mp4", 400 * MB, daysOld: 10);
+        _c.Add(@"Users\you\Desktop\movie.mp4", 500 * MB, daysOld: 5);
+        _c.Add(@"Users\you\Documents\movie-copy.mp4", 500 * MB, daysOld: 5);
+        _c.Add(@"Users\you\Videos\film.mkv", 200 * MB);
+        await _c.ScanAsync();
+
+        var result = _c.Build(duplicates: [_c.Duplicate(@"Users\you\Desktop\movie.mp4", @"Users\you\Documents\movie-copy.mp4")]);
+
+        var old = result.Groups.Single(g => g.Kind == SuggestionKind.OldDownloads);
+        Assert.Equal([_c.Node(@"Users\you\Downloads\budget_v1.xlsx")], old.Items.SelectMany(i => i.Nodes));
+        var largest = result.Groups.Single(g => g.Kind == SuggestionKind.LargestFiles);
+        Assert.Equal(["film.mkv"], largest.Items.Select(i => i.Title));
     }
 }
