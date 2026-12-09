@@ -1,7 +1,7 @@
 # ByteBough: Design
 
 *Status: approved for building · 2026-12-07*
-*Screens: `docs/designs/` (open `docs/designs/index.html`), also on the [design canvas](https://claude.ai/artifact/GR3XNqujS2U6VbAVfgeL2y)*
+*Screens: `docs/designs/` (open `docs/designs/index.html`)*
 
 ## 1. Why this exists
 
