@@ -16,6 +16,14 @@ It scans drives and folders, labels what it finds, suggests what you could clear
 
 ByteBough checks for updates when it starts (turn that off in **Settings → Updates**). When there's a new version it offers to download it, checks it against the release's `.sha256`, and runs the installer.
 
+## First run
+The first time ByteBough opens it shows a short welcome and asks whether to turn on **fast scan**. You can change that any time in Settings.
+
+## Fast scan
+Fast scan reads a drive's file index directly, so a full drive takes seconds instead of minutes (it helps most when the drive hasn't been read recently). It works on local NTFS drives, which is nearly every Windows drive; USB sticks formatted FAT32 or exFAT, and network folders, use the standard scan with a note saying why.
+
+Reading the index needs admin rights, so the first fast scan after you start ByteBough shows Windows' admin prompt. Only a small helper runs as admin: ByteBough.exe started in a special mode that reads the drive read-only, sends the index back over a private pipe, and closes with ByteBough. The window, Explorer and clean-up never run as admin. If you say No, that scan runs as a standard scan.
+
 ## Clean-up and its safety rules
 Tick items in **Explorer** or **Suggestions**, then **Clean up…**:
 
@@ -26,6 +34,17 @@ Tick items in **Explorer** or **Suggestions**, then **Clean up…**:
 - Every action is written to `%LOCALAPPDATA%\ByteBough\cleanup-log.jsonl`.
 
 The **Result** page shows what happened to each item, and the scan updates without rescanning.
+
+## History
+**History** lists every clean-up, newest first: what went, how much space it freed, and where each item went (the Recycle Bin or your folder), with **Open Recycle Bin** or **Open folder**. Anything that didn't go says why. **Export log (.csv)** saves the whole log to a file you pick; it's safe to open in Excel, and ByteBough asks first if the folder syncs to the cloud. Restoring is done in the Recycle Bin or the folder itself.
+
+## Settings
+- **Scanning:** fast scan on or off, and folders never to scan (they show as *Not scanned*, and they and the folders above them can't be ticked as a whole).
+- **Scan results:** save full results so you can reopen a scan without scanning again, and where to save them.
+- **Clean-up:** the default destination (Recycle Bin or a folder), and whether to skip files too big for the Recycle Bin instead of asking.
+- **Labels:** mark folders as yours, so they're labeled *Your files* and never offered as caches or app files.
+- **Updates:** check for updates automatically.
+- **Appearance:** System (follows Windows), Dark or Light. It switches straight away.
 
 ## Try it safely: the playground
 To try suggestions and clean-up on throwaway files instead of your own:
@@ -80,8 +99,8 @@ Releases are built by GitHub Actions from a version tag on `main`:
 ```powershell
 git checkout main
 git pull
-git tag v0.2.0
-git push origin v0.2.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 The workflow (`.github/workflows/ci.yml`) builds and tests, builds the installer with that version, and creates a **draft** release with `ByteBough-Setup.exe` and `ByteBough-Setup.exe.sha256`. Open the draft on the Releases page, check it, and press **Publish**. Installed copies only see a release once it's published.
@@ -89,7 +108,7 @@ The workflow (`.github/workflows/ci.yml`) builds and tests, builds the installer
 To build the installer on your own PC (needs Inno Setup 6: `winget install JRSoftware.InnoSetup`):
 
 ```powershell
-./installer/build-installer.ps1 -Version 0.2.0
+./installer/build-installer.ps1 -Version 1.0.1
 ```
 
 It writes `artifacts\ByteBough-Setup.exe`.
@@ -97,9 +116,9 @@ It writes `artifacts\ByteBough-Setup.exe`.
 ## Project layout
 | | |
 |---|---|
-| `src/ByteBough.Core` | Scanning engine, labels, Explorer logic, suggestions, duplicates, the clean-up plan and log, saved results, update checks. No Windows APIs, so its tests run in Docker |
-| `src/ByteBough.Windows` | Windows-only pieces: folder listing, drives, installed apps, known folders, the Recycle Bin and move clean-ups |
-| `src/ByteBough.App` | The WinUI 3 app: screens and view models |
+| `src/ByteBough.Core` | Scanning engine, labels, Explorer logic, suggestions, duplicates, the clean-up plan and log, History and its CSV, saved results, the drive index format, settings, update checks. No Windows APIs, so its tests run in Docker |
+| `src/ByteBough.Windows` | Windows-only pieces: folder listing, the fast scan's MFT reader and its admin helper, drives, installed apps, known folders, the Recycle Bin and move clean-ups |
+| `src/ByteBough.App` | The WinUI 3 app: screens and view models. The same exe runs as the fast scan helper when started with `--index-helper` |
 | `tests/ByteBough.Core.Tests` | xUnit tests for Core; run on Windows and Linux |
 | `tests/ByteBough.Windows.Tests` | xUnit tests for the Windows pieces; Windows only, temp folders only |
 | `tools/make-playground.cs` | Makes the playground of test files |

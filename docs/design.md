@@ -63,7 +63,11 @@ ByteBough.sln
 
 ### Scanning
 - **Standard scan** (default, no admin): parallel directory enumeration (`FindFirstFileExW` with large fetch, or `System.IO.Enumeration`). Skips reparse points and junctions so nothing is counted twice. Access-denied folders are recorded as "couldn't read," not as errors.
-- **Fast scan** (opt-in, admin, NTFS only): reads the volume's Master File Table to build the tree in seconds. Same output model as the standard scan.
+- **Fast scan** (opt-in, local NTFS drives): reads the drive's file index (the Master File Table) to build the tree in seconds. Same output model as the standard scan. *(Built in Phase 3: `FSCTL_QUERY_FILE_LAYOUT` was tried first but wasn't faster than the standard scan, so the raw MFT is read.)*
+  - **Only a small index helper runs as admin.** It's ByteBough.exe started in a special mode, the first time you fast-scan after starting ByteBough; that's when Windows asks. It opens the drive read-only, accepts nothing but a drive root like `C:\`, writes only to a named pipe that only your account can open, and exits when ByteBough closes. The window, Explorer and clean-up never run as admin.
+  - Settings says: "Reads the drive's file index directly. Windows asks for admin permission the first time you scan after starting ByteBough."
+  - If you say No to the prompt, or the drive isn't a local NTFS drive (FAT32 or exFAT USB sticks, network folders), that scan runs as a standard scan with a note saying why.
+- **Never-scan folders** (Settings) show as **Not scanned**, with no size. They, and the folders above them, can't be ticked as a whole. So do folders ByteBough couldn't read, and the folders above them.
 - Results **stream** to the UI while scanning: progress, counts, current path, biggest-so-far.
 - Sizes are **size on disk**, with logical size also shown in details. Hard links are counted once.
 - Cancel works at any time.
@@ -79,7 +83,9 @@ Rules are data, in a versioned `rules.json` shipped with the app, so the future 
 | Old downloads | In `Downloads` and last opened more than 12 months ago (falls back to last-modified when last-access isn't tracked); installers whose app is already installed | Yes |
 | Likely versions | Same folder, names that normalize to one base (`_v2`, `(1)`, `final`, `final2`, `FINAL_real`, dates); the newest is kept. Always marked **"likely"** | Yes; the newest is never pre-ticked |
 | Duplicate | Identical size → first/last 64 KB hash → full hash. Exact matches only | Yes; one copy is always kept |
-| Your files | Everything else under the user profile | Yes |
+| Your files | Everything else under the user profile, and everything inside a folder you mark as yours in Settings | Yes |
+| Another account's files | A folder directly inside `C:\Users` that isn't yours, `Public`, `Default`, `Default User` or `All Users` (fast scan can see inside them) | **Never** |
+| Not scanned | A folder on Settings' never-scan list: listed, never read, no size | **Never**, nor the folders above it |
 
 ### Clean-up (Windows project)
 1. The user ticks items in the Explorer tree or on Suggestions. System items have disabled checkboxes.
@@ -87,20 +93,25 @@ Rules are data, in a versioned `rules.json` shipped with the app, so the future 
 3. **Pre-checks** flag items the Recycle Bin can't take (bigger than the bin's limit, network drives, some removable drives). They are skipped when the destination is the Recycle Bin, never deleted outright.
 4. **Second confirmation** restates the exact action, e.g. "Move 5 items (10.7 GB) to the Recycle Bin?"
 5. Execution: Recycle Bin via `IFileOperation` with recycle flags. Moves within the same drive are renames. Moves across drives copy, verify the size, and delete originals **only after every copy succeeds**. Progress is shown; failures are reported per item.
-6. Every action is appended to a **local log** (JSON Lines in `%LOCALAPPDATA%\ByteBough\`): what, where from, where to, size, result. The History screen reads it.
+6. Every action is appended to a **local log** (JSON Lines in `%LOCALAPPDATA%\ByteBough\`): what, where from, where to, size, result.
+7. **History** lists each clean-up, newest first, with where each item went and why anything didn't go. **Export log (.csv)** saves the whole log to a file you pick. Cells that Excel could run as a formula get a `'` in front, and if the folder you pick syncs to the cloud or is on a network, ByteBough asks first, because the file holds every cleared path.
 
 ### Screens (see `docs/designs/`)
 0 First run · 1 Home (drive picker) · 2 Scanning · 3 Explorer (tree + pie + details + selection bar) · 4 Suggestions · 5 Clean-up review (2 steps) · 6 Result · 7 History · 8 Settings.
-The designs (dark, green accent #5BD68A) are the starting point. Native WinUI controls and Mica replace the hand-drawn window chrome. Light and dark themes follow Windows by default.
+The designs (dark, green accent #5BD68A) are the starting point. Native WinUI controls and Mica replace the hand-drawn window chrome. Light and dark themes follow Windows by default; Settings → Appearance can pin Dark or Light, and the switch is immediate.
+First run shows once, with no sidebar: a welcome, the three steps, and a choice to turn fast scan on or keep the standard scan.
 Charts: **LiveCharts2** (WinUI) for the pie/donut; clicking a slice drills into that folder. Long trees use a **virtualized, flattened list** so a million-entry drive stays smooth.
 
 ### Settings (v1)
-Fast scan on/off · folders to never scan · default destination (Recycle Bin or a folder) · skip items too big for the Recycle Bin · theme · rule updates on/off · automatic update checks on/off. "Confirm twice" is shown as always on.
+Fast scan on/off · folders to never scan · save full scan results, and where · default destination (Recycle Bin or a folder) · skip items too big for the Recycle Bin · folders marked as yours · automatic update checks on/off · theme (System, Dark, Light). "Confirm twice" is shown as always on.
+Rule updates on/off, "Check for new rules" and "Last updated" need the rules service, so they wait for Phase 4 and are hidden in 1.0.
 
 ### Privacy
 No telemetry. The app makes two kinds of network call, and neither sends anything about your files:
 - **The update check** asks GitHub Releases for the newest version when the app starts and every 6 hours. It sends only the app's version. You can turn it off in Settings. The installer is downloaded only after you click **Update now**, and it's checked against the release's SHA-256 before it runs.
-- **An optional rules download** (one-way).
+- **Rule downloads** (one-way) come with the rules service in Phase 4. Version 1.0 has none.
+
+The History CSV export writes only where you choose, and asks first if that folder syncs to the cloud or is on a network.
 
 Paths never leave the PC.
 
@@ -116,8 +127,8 @@ A standard **setup .exe**: an unpackaged WinUI 3 app (self-contained Windows App
 ## 7. Phases
 1. **Core + standard scan + Explorer**: Home, Scanning, Explorer with tree, pie and details. Labels for System, App-owned, Cache and Your files. Docker test container.
 2. **Suggestions + clean-up**: duplicates, versions, old downloads; review dialog, Recycle Bin/move, Result, log. GitHub Actions + installer.
-3. **Polish**: fast (MFT) scan, History, Settings, First run, light theme.
-4. **Later**: rules service, watching for new clutter.
+3. **Polish**: fast (MFT) scan, History, Settings, First run, light theme. **The end of Phase 3 is ByteBough 1.0.0**, the first public release.
+4. **Later** (after 1.0): rules service and rule downloads, watching for new clutter.
 
 ## 8. Calls made without the owner (check these)
 - .NET 10 + WinUI 3 + CommunityToolkit.Mvvm; LiveCharts2 for charts.
