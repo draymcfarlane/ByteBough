@@ -16,16 +16,20 @@ public sealed class FastScanner : IFileSystemScanner
     private readonly Func<string, bool> _canFastScan;
     private readonly IDirectoryReader _standardReader;
     private readonly Func<string, bool> _goesThroughLink;
+    private readonly Func<bool> _helperIsSafe;
 
     /// <param name="canFastScan">Whether a drive ("C:\") has an index the helper can read; <see cref="CanFastScan"/> in the app.</param>
-    public FastScanner(IndexHelperClient helper, Func<string, bool> canFastScan)
-        : this(helper, canFastScan, new Win32DirectoryReader(), GoesThroughLink)
+    /// <param name="helperIsSafe">
+    /// Whether the helper may start from where ByteBough runs (<see cref="HelperFolder.IsSafe"/> for an installed copy).
+    /// </param>
+    public FastScanner(IndexHelperClient helper, Func<string, bool> canFastScan, Func<bool> helperIsSafe)
+        : this(helper, canFastScan, new Win32DirectoryReader(), GoesThroughLink, helperIsSafe)
     {
     }
 
     /// <param name="goesThroughLink"><see cref="GoesThroughLink"/> in the app; tests that aren't about links leave it out.</param>
     internal FastScanner(IndexHelperClient helper, Func<string, bool> canFastScan, IDirectoryReader standardReader,
-        Func<string, bool>? goesThroughLink = null)
+        Func<string, bool>? goesThroughLink = null, Func<bool>? helperIsSafe = null)
     {
         ArgumentNullException.ThrowIfNull(helper);
         ArgumentNullException.ThrowIfNull(canFastScan);
@@ -34,6 +38,7 @@ public sealed class FastScanner : IFileSystemScanner
         _canFastScan = canFastScan;
         _standardReader = standardReader;
         _goesThroughLink = goesThroughLink ?? (_ => false);
+        _helperIsSafe = helperIsSafe ?? (() => true);
     }
 
     /// <summary>NTFS on a fixed or removable drive. False for anything else, including a drive that isn't there.</summary>
@@ -76,6 +81,11 @@ public sealed class FastScanner : IFileSystemScanner
         if (_goesThroughLink(rootPath))
         {
             return Standard(FastScanWording.LinkedFolder); // the index would describe the wrong place, or nothing
+        }
+
+        if (!_helperIsSafe())
+        {
+            return Standard(FastScanWording.UnsafeInstall); // the helper would run as admin from a folder you can change
         }
 
         DriveIndexReadResult result;

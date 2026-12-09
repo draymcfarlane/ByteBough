@@ -35,8 +35,11 @@ DefaultDirName={autopf}\ByteBough
 ; leave an old copy behind. To move ByteBough, uninstall it and install again.
 DisableDirPage=auto
 DisableProgramGroupPage=yes
-; Installs for the current user without admin; the first page offers "install for all users" too.
-PrivilegesRequired=lowest
+; Installs for all users (Program Files, so Windows asks for admin); the first page offers "only for me" too.
+; Fast scan's admin helper is ByteBough.exe itself, so it only runs from an all-users install: a "just me"
+; folder can be changed by any program running as you, which could then swap the file and be given admin.
+; Updates keep whichever was chosen (ByteBough's updater passes /ALLUSERS or /CURRENTUSER).
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

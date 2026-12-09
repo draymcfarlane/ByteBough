@@ -70,7 +70,8 @@ public partial class App : Application
         // Fast scan: an admin helper (ByteBough again, after Windows asks) reads drive indexes. Its prompt belongs to
         // ByteBough's window, so it comes up in front.
         services.AddSingleton(sp => new IndexHelperClient(new RunAsLauncher(() => sp.GetRequiredService<WindowContext>().Handle)));
-        services.AddSingleton(sp => new FastScanner(sp.GetRequiredService<IndexHelperClient>(), FastScanner.CanFastScan));
+        services.AddSingleton(sp => new FastScanner(sp.GetRequiredService<IndexHelperClient>(), FastScanner.CanFastScan,
+            HelperIsSafeForThisBuild));
         services.AddSingleton<ScanService>();
 
         // The duplicate search reads files without downloading OneDrive's online-only ones.
@@ -105,6 +106,20 @@ public partial class App : Application
     /// A Debug build (<c>dotnet run</c>) only cleans the playground (%USERPROFILE%\ByteBough-Playground) and the
     /// tests' temp folders (call 22). Only the Release build, the one the installer ships, can clean real files.
     /// </summary>
+    /// <summary>
+    /// Whether fast scan's admin helper may start from this copy of ByteBough. An installed copy must be in a folder
+    /// only admins can change (an all-users install). A development build runs from bin\Debug, which is always yours
+    /// to change, so it skips the check, like the clean-up lock below.
+    /// </summary>
+    private static bool HelperIsSafeForThisBuild()
+    {
+#if DEBUG
+        return true;
+#else
+        return HelperFolder.IsSafe(Environment.ProcessPath);
+#endif
+    }
+
     private static CleanupLock CleanupLockForThisBuild()
     {
 #if DEBUG

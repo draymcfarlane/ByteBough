@@ -265,6 +265,21 @@ public class IndexHelperTests
     }
 
     [Fact]
+    public async Task A_helper_in_a_folder_you_can_change_is_not_started()
+    {
+        // A "just me" install: the helper would run as admin from a folder any program running as you can change.
+        var launcher = new FakeLauncher(SmallIndex);
+        using var client = new IndexHelperClient(launcher);
+        var scanner = new FastScanner(client, _ => true, new EmptyReader(), helperIsSafe: () => false);
+
+        var session = await ScanAsync(scanner, @"C:\");
+
+        Assert.Equal(ScanMethod.Standard, session.Method);
+        Assert.Equal(FastScanWording.UnsafeInstall, session.MethodNote);
+        Assert.Equal(0, launcher.Starts);
+    }
+
+    [Fact]
     public void A_junction_and_folders_inside_it_go_through_a_link()
     {
         using var temp = new TempFolder();

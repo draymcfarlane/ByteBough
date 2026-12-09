@@ -11,6 +11,7 @@ public static class FastScanWording
     public const string NotSupported = "This drive can't be fast-scanned (it isn't NTFS), so this is a standard scan.";
     public const string NetworkFolder = "Network folders use the standard scan.";
     public const string Failed = "Fast scan didn't work this time, so this is a standard scan.";
+    public const string UnsafeInstall = "Fast scan needs ByteBough installed for all users, so this is a standard scan.";
     public const string LinkedFolder = "This folder is reached through a link to another place, so this is a standard scan.";
 
     /// <summary>"Reading C:'s file index…" for the drive <paramref name="volumeRoot"/> ("C:\").</summary>
