@@ -96,6 +96,19 @@ public class SelectionTests
         Assert.False(Selection.CanSelect(Find(root, @"Users\you\Locked")));
     }
 
+    // Ticking a folder above it would recycle the unreadable folder, whose contents nobody has seen.
+    [Fact]
+    public async Task A_folder_holding_an_unreadable_folder_cannot_be_selected()
+    {
+        var root = await SampleAsync();
+
+        Assert.True(Find(root, @"Users\you").HoldsUnreadable);
+        Assert.False(Selection.CanSelect(Find(root, @"Users\you")));
+        Assert.False(Selection.CanSelect(Find(root, "Users")));
+        Assert.True(Selection.CanSelect(Find(root, @"Users\you\Documents")));
+        Assert.False(Find(root, @"Users\you\Documents").HoldsUnreadable);
+    }
+
     [Fact]
     public async Task Space_it_could_not_read_cannot_be_selected()
     {

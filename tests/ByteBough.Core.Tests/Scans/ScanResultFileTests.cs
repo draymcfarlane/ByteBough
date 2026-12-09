@@ -57,6 +57,22 @@ public class ScanResultFileTests
     }
 
     [Fact]
+    public async Task Saved_results_still_block_folders_holding_an_unreadable_folder()
+    {
+        var drive = new FakeDrive()
+            .File(@"Users\you\Documents\report.docx", 40_000)
+            .Denied(@"Users\you\Locked");
+        var original = await TestScan.RootOf(drive);
+
+        var (_, copy) = Read(Bytes(Header(@"C:\"), original));
+
+        Assert.True(TestScan.Find(copy, @"Users\you\Locked").CouldNotRead);
+        Assert.True(TestScan.Find(copy, @"Users\you").HoldsUnreadable); // worked out again on load
+        Assert.True(copy.HoldsUnreadable);
+        Assert.False(TestScan.Find(copy, @"Users\you\Documents").HoldsUnreadable);
+    }
+
+    [Fact]
     public async Task Saved_results_keep_folders_that_were_not_scanned()
     {
         var drive = new FakeDrive()

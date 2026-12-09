@@ -30,6 +30,7 @@ public sealed class ScanNode
     private volatile bool _containsSystem;
     private volatile bool _couldNotRead;
     private volatile bool _holdsNotScanned;
+    private volatile bool _holdsUnreadable;
 
     internal ScanNode(string name, ScanNode? parent, NodeKind kind, FileAttributes attributes, DateTime lastWriteUtc,
         DateTime? lastAccessUtc = null)
@@ -93,6 +94,12 @@ public sealed class ScanNode
     /// whole: what's inside the skipped folder is unknown.
     /// </summary>
     public bool HoldsNotScanned => _holdsNotScanned;
+
+    /// <summary>
+    /// True when a folder ByteBough couldn't read is somewhere below this folder, so it can't be ticked as a whole:
+    /// what's inside the unreadable folder is unknown.
+    /// </summary>
+    public bool HoldsUnreadable => _holdsUnreadable;
 
     /// <summary>
     /// True when a System item, or a folder Windows uses (<see cref="Labels.Label.Protected"/>), is somewhere below
@@ -171,6 +178,15 @@ public sealed class ScanNode
         for (var node = Parent; node is not null && !node._holdsNotScanned; node = node.Parent)
         {
             node._holdsNotScanned = true;
+        }
+    }
+
+    /// <summary>Marks every folder above this node as holding a folder that couldn't be read.</summary>
+    internal void MarkAncestorsHoldUnreadable()
+    {
+        for (var node = Parent; node is not null && !node._holdsUnreadable; node = node.Parent)
+        {
+            node._holdsUnreadable = true;
         }
     }
 

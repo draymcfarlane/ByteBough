@@ -32,7 +32,8 @@ public sealed class Selection
         && !node.ContainsSystem
         && !node.CouldNotRead
         && !node.NotScanned
-        && !node.HoldsNotScanned;
+        && !node.HoldsNotScanned
+        && !node.HoldsUnreadable;
 
     /// <summary>Ticks <paramref name="node"/>. False if it can't be selected.</summary>
     public bool TryAdd(ScanNode node)

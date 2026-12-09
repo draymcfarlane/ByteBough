@@ -212,10 +212,15 @@ public static class ScanResultFile
         node.SetOwnSize(sizeOnDisk, logicalSize);
         node.SetCounts(files, folders);
 
-        // Not saved: worked out again from the folders that weren't scanned.
+        // Not saved: worked out again from the folders that weren't scanned or couldn't be read.
         if (node.NotScanned)
         {
             node.MarkAncestorsHoldNotScanned();
+        }
+
+        if (node.CouldNotRead)
+        {
+            node.MarkAncestorsHoldUnreadable();
         }
 
         return node;

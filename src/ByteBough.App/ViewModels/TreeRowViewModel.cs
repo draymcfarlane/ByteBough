@@ -22,6 +22,9 @@ public sealed partial class TreeRowViewModel : ObservableObject
     public const string HoldsNotScannedTip =
         "Holds a folder you chose never to scan, so it can't be selected as a whole. Open it to pick items inside.";
 
+    public const string HoldsUnreadableTip =
+        "Holds a folder ByteBough couldn't read, so it can't be selected as a whole. Open it to pick items inside.";
+
     private readonly ExplorerViewModel _owner;
     private bool _isUpdatingCheck;
 
@@ -152,6 +155,7 @@ public sealed partial class TreeRowViewModel : ObservableObject
         { CouldNotRead: true } => "ByteBough couldn't read this folder, so it can't be selected.",
         { NotScanned: true } => node.Label.Reason,
         { HoldsNotScanned: true } => HoldsNotScannedTip,
+        { HoldsUnreadable: true } => HoldsUnreadableTip,
         _ when !node.Label.Selectable => "This item can't be selected.",
         _ when coveredByFolder => "Included because the folder it's in is selected.",
         _ => null,

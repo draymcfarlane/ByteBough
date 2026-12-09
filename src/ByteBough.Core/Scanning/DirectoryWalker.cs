@@ -221,6 +221,7 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
             if (listing.CouldNotRead)
             {
                 folder.CouldNotRead = true;
+                folder.MarkAncestorsHoldUnreadable();
                 _session.AddUnreadableFolder();
             }
 

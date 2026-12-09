@@ -62,7 +62,7 @@
                             <TextBlock
                                 FontSize="12"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="Reads the drive's file index directly. Asks for admin each time ByteBough starts."
+                                Text="Reads the drive's file index directly. Windows asks for admin permission the first time you scan after starting ByteBough."
                                 TextWrapping="Wrap" />
                         </StackPanel>
                     </CheckBox>
