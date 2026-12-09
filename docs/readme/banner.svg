@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="ByteBough: see what's filling your drives, and what's safe to clear">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14181A"/>
+      <stop offset="1" stop-color="#1B2420"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.16" cy="0.5" r="0.45">
+      <stop offset="0" stop-color="#5BD68A" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#5BD68A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.83" cy="0.5" r="0.3">
+      <stop offset="0" stop-color="#F5B95F" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#F5B95F" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .title { font: 700 76px 'Segoe UI Variable Display', 'Segoe UI', Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif; fill: #FFFFFF; letter-spacing: -1px; }
+      .tag { font: 400 25px 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif; fill: #B9C3BD; }
+      .chip { font: 600 15px 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+      .big { font: 700 34px 'Segoe UI Variable Display', 'Segoe UI', Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif; fill: #FFFFFF; }
+      .small { font: 400 16px 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif; fill: #9AA39E; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="360" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="360" rx="28" fill="url(#glow)"/>
+  <rect width="1280" height="360" rx="28" fill="url(#glow2)"/>
+  <rect x="0.5" y="0.5" width="1279" height="359" rx="27.5" fill="none" stroke="#2F6B47" stroke-opacity="0.55"/>
+
+  <!-- The app's sprout logo on a tile -->
+  <rect x="84" y="106" width="148" height="148" rx="36" fill="#1E2B24" stroke="#2F6B47" stroke-width="2"/>
+  <g transform="translate(103.6 122.2) scale(3.4)" fill="none" stroke="#5BD68A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16.5 29.5 V18.5"/>
+    <path d="M16.5 18.5 L10 12.5"/>
+    <path d="M16.5 18.5 L22.5 10"/>
+    <circle cx="7.8" cy="10.4" r="2.9"/>
+    <circle cx="24.4" cy="7.4" r="2.9"/>
+  </g>
+
+  <text x="268" y="172" class="title">ByteBough</text>
+  <text x="270" y="214" class="tag">See what's filling your drives, and what's safe to clear.</text>
+
+  <!-- Label chips, in the app's dark-theme colours -->
+  <g class="chip">
+    <rect x="270" y="240" width="104" height="32" rx="8" fill="#1D3533"/>
+    <text x="322" y="261" text-anchor="middle" fill="#6EE0D3">Cache · safe</text>
+    <rect x="386" y="240" width="92" height="32" rx="8" fill="#262A30"/>
+    <text x="432" y="261" text-anchor="middle" fill="#C9CDD3">Your files</text>
+    <rect x="490" y="240" width="122" height="32" rx="8" fill="#2E2640"/>
+    <text x="551" y="261" text-anchor="middle" fill="#CDB0FF">Likely version</text>
+    <rect x="624" y="240" width="96" height="32" rx="8" fill="#1F2A40"/>
+    <text x="672" y="261" text-anchor="middle" fill="#9CBBFF">Duplicate</text>
+    <rect x="732" y="240" width="76" height="32" rx="8" fill="#3A2224"/>
+    <text x="770" y="261" text-anchor="middle" fill="#F4A3A6">System</text>
+  </g>
+
+  <!-- A size donut like the one in Explorer -->
+  <g transform="rotate(-90 1060 180)" fill="none" stroke-width="34">
+    <circle cx="1060" cy="180" r="100" stroke="#F5B95F" stroke-dasharray="260.9 628.32" stroke-dashoffset="0"/>
+    <circle cx="1060" cy="180" r="100" stroke="#4FD1C5" stroke-dasharray="122.7 628.32" stroke-dashoffset="-263.9"/>
+    <circle cx="1060" cy="180" r="100" stroke="#7FA7F5" stroke-dasharray="85 628.32" stroke-dashoffset="-389.6"/>
+    <circle cx="1060" cy="180" r="100" stroke="#C9A0F5" stroke-dasharray="66.1 628.32" stroke-dashoffset="-477.6"/>
+    <circle cx="1060" cy="180" r="100" stroke="#F49AC1" stroke-dasharray="41 628.32" stroke-dashoffset="-546.7"/>
+    <circle cx="1060" cy="180" r="100" stroke="#6B7280" stroke-dasharray="34.7 628.32" stroke-dashoffset="-590.7"/>
+  </g>
+  <text x="1060" y="186" text-anchor="middle" class="big">412 GB</text>
+  <text x="1060" y="212" text-anchor="middle" class="small">on C:</text>
+</svg>

@@ -1,133 +1,212 @@
-# ByteBough
+<p align="center">
+  <a href="https://github.com/draymcfarlane/ByteBough/releases/latest"><img src="docs/readme/banner.svg" alt="ByteBough: see what's filling your drives, and what's safe to clear" width="100%"></a>
+</p>
 
-A Windows disk space analyzer that shows what's using space **and** whether it's safe to remove.
-It scans drives and folders, labels what it finds, suggests what you could clear (caches, old installers, duplicates, older versions of the same file), and cleans up to the Recycle Bin or a folder you pick. It never deletes anything permanently.
+<p align="center">
+  <a href="https://github.com/draymcfarlane/ByteBough/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/draymcfarlane/ByteBough?label=download&color=5BD68A&style=for-the-badge"></a>
+  <a href="https://github.com/draymcfarlane/ByteBough/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/draymcfarlane/ByteBough/ci.yml?branch=main&label=build&style=for-the-badge"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-4FD1C5?style=for-the-badge">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7FA7F5?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <b>A Windows disk space analyzer that shows what's using space, and whether it's safe to remove.</b><br>
+  <a href="#install">Download for Windows</a> ·
+  <a href="#how-to-use-it">How to use it</a> ·
+  <a href="#design-and-theme">Design and theme</a> ·
+  <a href="#how-it-fits-together">How it fits together</a>
+</p>
+
+<p align="center"><img src="docs/readme/wave.svg" width="100%" alt=""></p>
+
+## What it does
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>1 · Scan</h3>
+      See every drive and folder by size, as a tree with a chart beside it. Fast scan reads a whole drive in seconds.
+    </td>
+    <td width="33%" valign="top">
+      <h3>2 · Understand</h3>
+      Every folder gets a label: part of Windows, an installed app, app data, a cache, or yours. Click one to see why.
+    </td>
+    <td width="33%" valign="top">
+      <h3>3 · Clean up safely</h3>
+      Tick what to remove and confirm twice. It goes to the Recycle Bin or a folder you pick, never deleted for good.
+    </td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/readme/explorer.png" alt="ByteBough's Explorer: a folder tree with labels and sizes, a size donut, and the details of report_v12.docx, labeled Likely version because report_v13.docx is newer" width="100%"></p>
+<p align="center"><sub><b>Explorer.</b> Every row has a label, and the panel on the right says why it got that label.</sub></p>
+
+- **Labels you can trust.** ByteBough knows Windows' own folders, the apps you have installed, where apps keep their data, and common caches that are safe to clear. Anything it doesn't recognize says *Unknown* instead of guessing.
+- **Suggestions.** Safe caches, exact duplicates (matched by contents, not just names), older versions of the same file (`report_v1` … `report_v12`), downloads you haven't opened in a year, and your biggest files.
+- **Can't break Windows.** System items can't be ticked anywhere, and nothing moves without two confirmations.
+- **Never permanent.** Clean-up goes to the Recycle Bin or a folder you pick. Anything the Recycle Bin can't take is skipped and listed, never deleted.
+- **History.** Every clean-up is logged: what went, where it went, and how much space it freed. Export it as a CSV.
+- **Private.** No accounts and no telemetry. File names and paths never leave your PC.
+
+<p align="center"><img src="docs/readme/wave.svg" width="100%" alt=""></p>
 
 ## Install
-1. Download `ByteBough-Setup.exe` from the [Releases page](https://github.com/draymcfarlane/ByteBough/releases).
-2. Run it. By default it installs for all users, so Windows asks for admin permission (updates ask again). You can choose to install only for your account instead, which needs no admin, but then fast scan isn't available.
-3. Pick where to install it. Any local drive works; your settings, saved scans and the clean-up log stay in `%LOCALAPPDATA%\ByteBough` either way. For fast scan, keep the suggested Program Files folder (or another folder only administrators can change). Updates go into the same folder. To move ByteBough later, uninstall it and install it again.
 
-**"Windows protected your PC"**: the installer isn't code-signed yet, so Microsoft Defender SmartScreen warns about it. Click **More info**, check the publisher line says *Unknown publisher* and the file came from the Releases page above, then click **Run anyway**. Each release also has `ByteBough-Setup.exe.sha256` if you want to check the download:
+1. Download `ByteBough-Setup.exe` from the newest release on the [Releases page](https://github.com/draymcfarlane/ByteBough/releases/latest). Windows may warn that the installer isn't code-signed yet: choose **More info › Run anyway**.
+2. Run it and keep **Install for all users** (Windows asks for admin permission). Fast scan needs this. *Install for me only* works without admin, but every scan is then a standard scan.
+3. Open ByteBough from the Start menu.
+
+ByteBough checks for updates when it starts. When there's a new version, it shows what's new, checks the download against the release's `.sha256` file and runs the installer. You can turn this off in **Settings › Updates**. Each release also has `ByteBough-Setup.exe.sha256` if you want to check the file yourself:
 
 ```powershell
 (Get-FileHash .\ByteBough-Setup.exe -Algorithm SHA256).Hash
 ```
 
-ByteBough checks for updates when it starts (turn that off in **Settings → Updates**). When there's a new version it offers to download it, checks it against the release's `.sha256`, and runs the installer.
+<p align="center"><img src="docs/readme/wave.svg" width="100%" alt=""></p>
 
-## First run
-The first time ByteBough opens it shows a short welcome and asks whether to turn on **fast scan**. You can change that any time in Settings.
+## How to use it
 
-## Fast scan
-Fast scan reads a drive's file index directly, so a full drive takes seconds instead of minutes (it helps most when the drive hasn't been read recently). It works on local NTFS drives, which is nearly every Windows drive; USB sticks formatted FAT32 or exFAT, network folders, and folders reached through a junction or symbolic link use the standard scan with a note saying why.
+### 1. Pick a drive or a folder
 
-Reading the index needs admin rights, so the first fast scan after you start ByteBough shows Windows' admin prompt. Only a small helper runs as admin: ByteBough.exe started in a special mode that reads the drive read-only, sends the index back over a private pipe, and closes with ByteBough. The window, Explorer and clean-up never run as admin. If you say No, that scan runs as a standard scan.
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/readme/welcome.png" alt="The first-run welcome: Scan, Understand, Clean up safely, and a choice to turn on fast scan" width="100%"><br><sub>The first time it opens, ByteBough asks about fast scan.</sub></td>
+    <td width="50%" align="center"><img src="docs/readme/home.png" alt="Home: each drive's used and free space with a Scan button, Scan a folder, and Recent scans" width="100%"><br><sub>Home lists your drives and recent scans.</sub></td>
+  </tr>
+</table>
 
-Because the helper is ByteBough.exe itself, fast scan needs ByteBough installed **for all users** (Setup's default, in Program Files). A "just me" install lives in a folder any program running as you can change, so there fast scans run as standard scans, with a note saying why.
+Click **Scan C:** (or any drive), or **Scan a folder…** to look at just one folder. Saved scans reopen from **Recent scans** without scanning again.
 
-## Clean-up and its safety rules
-Tick items in **Explorer** or **Suggestions**, then **Clean up…**:
+**Fast scan** reads the drive's own file index instead of opening every folder, so a full drive takes seconds instead of minutes. It asks for admin permission once each time you start ByteBough. Only a small read-only helper runs as admin; the window and clean-up never do. USB sticks formatted FAT32 or exFAT, network folders, and folders reached through a link use the standard scan, with a note saying why.
 
-- Nothing moves without two confirmations: the review (untick anything you want to keep, pick Recycle Bin or a folder), then a second dialog that says exactly what will happen.
-- Never permanent: items go to the Recycle Bin or to the folder you pick. Anything the Recycle Bin can't take (too big, network and some removable drives) is skipped and listed, never deleted.
-- System items can't be ticked anywhere.
+### 2. Find what's using space
+
+Expand folders in **Explorer** to see what's inside, largest first. The donut shows what fills the folder you're in. Click any row to see its size, file count, last change and why it got its label.
+
+| Label | What it means |
+| --- | --- |
+| **System** | Part of Windows. It can't be ticked. |
+| **Installed apps**, or the app's name | A program's own folder. Uninstall it in Windows Settings instead. |
+| **App data**, **App files** | Settings and data that apps keep for you. |
+| **Cache · safe**, **Temp · safe** | Files apps rebuild on their own. Clearing them is safe. |
+| **Your files** | Your documents, pictures and videos, plus any folder you mark as yours in Settings. |
+| **Duplicate**, **Likely version**, **Old download** | Added by Suggestions: copies, older versions and old downloads. |
+| **Unknown** | ByteBough doesn't recognize it. Find out what it's for before you remove it. |
+
+### 3. Let ByteBough suggest
+
+<p align="center"><img src="docs/readme/suggestions.png" alt="Suggestions: Duplicates (photo.jpg 3 copies, holiday.mov 2 copies), Likely versions (report_v1 … report_v12, keeping report_v13), and Largest files, with You could free up to 14.2 MB" width="100%"></p>
+
+**Suggestions** groups what you could clear: **Safe caches**, **Duplicates**, **Likely versions**, **Old downloads** and **Largest files**. Each item says what it keeps (the newest version, one copy of each duplicate). Nothing is ticked until you tick it.
+
+### 4. Clean up, and confirm twice
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/readme/review.png" alt="Step 1 of 2: Clean up 3 items (12.4 MB), untick anything to keep, choose Recycle Bin or another folder" width="100%"><br><sub><b>Step 1:</b> untick anything you want to keep, and pick where it goes.</sub></td>
+    <td width="50%" align="center"><img src="docs/readme/confirm.png" alt="Step 2 of 2: Move 3 items (12.4 MB) to the Recycle Bin?" width="100%"><br><sub><b>Step 2:</b> a second dialog says exactly what will happen.</sub></td>
+  </tr>
+</table>
+
+- Items go to the **Recycle Bin**, or to **another folder** you pick (handy for moving old files to a bigger drive).
 - Moves to another drive copy everything first, check the copies, and remove the originals only after every copy succeeded.
-- Every action is written to `%LOCALAPPDATA%\ByteBough\cleanup-log.jsonl`.
+- Anything the Recycle Bin can't take (too big, or on a network drive or a drive without one) is skipped and listed, never deleted.
+- The scan updates straight away, without scanning again.
 
-The **Result** page shows what happened to each item, and the scan updates without rescanning.
+### 5. See where everything went
 
-## History
-**History** lists every clean-up, newest first: what went, how much space it freed, and where each item went (the Recycle Bin or your folder), with **Open Recycle Bin** or **Open folder**. Anything that didn't go says why. **Export log (.csv)** saves the whole log to a file you pick; it's safe to open in Excel, and ByteBough asks first if the folder syncs to the cloud. Restoring is done in the Recycle Bin or the folder itself.
+<p align="center"><img src="docs/readme/history.png" alt="History: two clean-ups to the Recycle Bin, 19.8 MB freed in total, one opened to show each file it moved" width="100%"></p>
 
-## Settings
-- **Scanning:** fast scan on or off, and folders never to scan (they show as *Not scanned*, and they and the folders above them can't be ticked as a whole).
-- **Scan results:** save full results so you can reopen a scan without scanning again, and where to save them.
-- **Clean-up:** the default destination (Recycle Bin or a folder), and whether to skip files too big for the Recycle Bin instead of asking.
-- **Labels:** mark folders as yours, so they're labeled *Your files* and never offered as caches or app files.
-- **Updates:** check for updates automatically.
-- **Appearance:** System (follows Windows), Dark or Light. It switches straight away.
+**History** lists every clean-up, newest first, with where each file went. **Open Recycle Bin** or **Open folder** takes you there to restore something, and **Export log (.csv)** saves the whole log in a file that's safe to open in Excel.
 
-## Try it safely: the playground
-To try suggestions and clean-up on throwaway files instead of your own:
+### Settings
 
-```powershell
-dotnet run tools/make-playground.cs
+- **Scanning:** turn fast scan on or off, and list folders never to scan.
+- **Scan results:** save full results so scans reopen instantly, and choose where they're saved.
+- **Clean-up:** the default destination, and whether to skip files too big for the Recycle Bin.
+- **Labels:** mark folders as yours, so they're never offered as caches or app files.
+- **Updates** and **Appearance** (System, Dark or Light).
+
+Everything ByteBough keeps stays on your PC, in `%LOCALAPPDATA%\ByteBough`: settings, recent scans, saved results (`.bbscan`) and the clean-up log (`cleanup-log.jsonl`).
+
+<p align="center"><img src="docs/readme/wave.svg" width="100%" alt=""></p>
+
+## Design and theme
+
+ByteBough is a native Windows 11 app, built with WinUI 3 and Fluent controls. The window uses Mica, so it picks up a hint of your desktop wallpaper. The sprout logo and the accent green (#5BD68A) carry through buttons, checkboxes, progress bars and the navigation.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/readme/theme-dark.png" alt="Explorer in the dark theme" width="100%"><br><sub><b>Dark</b></sub></td>
+    <td width="50%" align="center"><img src="docs/readme/theme-light.png" alt="The same Explorer view in the light theme" width="100%"><br><sub><b>Light</b></sub></td>
+  </tr>
+</table>
+
+- **Follows Windows, or your choice.** **Settings › Appearance** offers System, Dark or Light, and switches straight away.
+- **Readable in both themes.** The light theme uses a deeper green (#1E7F46) and deeper chart colours, so text and slices keep their contrast on a white background.
+- **Colour means something.** Label chips are red for Windows, teal for caches that are safe to clear, blue for apps and duplicates, purple for likely older versions, amber for old downloads, and grey for your files and anything unknown. Every label is also written out, so nothing relies on colour alone, and every chip's text passes a 4.5:1 contrast check in both themes.
+- **Calm by default.** Nothing is ticked until you tick it, and system items show their checkbox greyed out.
+
+<p align="center"><img src="docs/readme/palette.svg" alt="The palette: accent 5BD68A and chart colours F5B95F, 4FD1C5, 7FA7F5, C9A0F5, F49AC1, 6B7280 in dark; accent 1E7F46 and E09B2D, 2AA79A, 4F7FE3, 9A68DA, DC6A9E, 9AA1AB in light" width="100%"></p>
+
+The screens were designed before any code was written. Every screen's design is in [`docs/designs/png`](docs/designs/png) (pictures) and [`docs/designs/html`](docs/designs/html) (clickable), and the full design is in [`docs/design.md`](docs/design.md).
+
+<p align="center"><img src="docs/readme/wave.svg" width="100%" alt=""></p>
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  you(["You"]) --> window["ByteBough window<br/>runs as you"]
+  window -- "standard scan" --> drives[("Your drives")]
+  window -- "fast scan: one admin prompt" --> helper["Fast scan helper<br/>read-only"]
+  helper -- "reads the drive index" --> drives
+  helper -- "private pipe" --> window
+  window <--> core["ByteBough.Core<br/>labels · suggestions · duplicates · versions"]
+  window -- "two confirmations" --> cleanup{{"Clean-up"}}
+  cleanup -- "move" --> bin[("Recycle Bin<br/>or your folder")]
+  cleanup -- "one line per item" --> log[("Clean-up log")]
+  log --> history["History"]
+  tag(["Version tag"]) --> ci{{"GitHub Actions"}}
+  ci -- "build, test, installer" --> releases[("Releases")]
+  releases -- "update check" --> window
+  classDef green fill:#5BD68A,stroke:#1E7F46,color:#0B1F13
+  classDef teal fill:#4FD1C5,stroke:#2AA79A,color:#062B27
+  class window,helper,core green
+  class cleanup,ci teal
 ```
 
-It fills `%USERPROFILE%\ByteBough-Playground` with about 230 MB of messy test files: copies, duplicates, numbered versions, a big video and files dated two years back. Scan that folder with **Scan a folder…**. Running the tool again resets the playground. It only ever touches that one folder, and it leaves it alone if ByteBough didn't make it.
+- **The window runs as you, never as admin.** Fast scan starts one small helper as admin: ByteBough.exe in a read-only mode that reads the drive's index and sends it back over a private pipe, which the network can't reach and which checks it's talking to its own helper. The helper closes with ByteBough. Because the helper is ByteBough.exe itself, it only runs from a folder that only administrators can change (an all-users install).
+- **`ByteBough.Core` has no Windows code.** Labels, suggestions, duplicate matching, version guessing, the clean-up plan and the log are plain .NET, so their tests also run on Linux in Docker.
+- **Clean-up checks before it acts.** Just before anything moves, each item is checked again. Anything that's gone, too big for the Recycle Bin, on a drive without one, or whose kept copy changed since the scan is skipped and reported. Every result is written to the log.
+- **Releases** are built by GitHub Actions from a version tag: it builds and tests on Windows, runs the Core tests on Linux, builds the installer and creates a draft release with `ByteBough-Setup.exe` and its `.sha256`.
 
-**Development builds** (Debug) can only clean up inside the playground and `%TEMP%\ByteBough.Tests`; anything else shows *Blocked: development build* and is left alone. Release builds (the installer) have no such lock.
+## Build it yourself
 
-## Run the app from source
-You need Windows 10 or 11 and the .NET 10 SDK.
-
-```powershell
-dotnet run --project src/ByteBough.App
-```
-
-The first build takes a minute or two. Pick a drive or **Scan a folder…** on Home, then explore the results.
-
-## Run the tests
-On Windows (both test projects: `ByteBough.Core.Tests` and `ByteBough.Windows.Tests`):
+You need Windows 10 or 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
-dotnet test
+dotnet run --project src/ByteBough.App                  # run the app
+dotnet test                                             # all tests, on Windows
+docker compose -f docker/compose.yaml run --rm tests    # Core tests on Linux (Docker Desktop)
+dotnet run tools/make-playground.cs                     # make a folder of test files to clean up
+./installer/build-installer.ps1 -Version 1.0.1          # build the installer (needs Inno Setup 6)
 ```
 
-In Docker, on Linux (Core tests only; Docker Desktop must be running):
+The playground is `%USERPROFILE%\ByteBough-Playground`, about 230 MB of copies, versions and old files to try clean-up on. Development builds can only clean up inside it (and the tests' temp folder); anything else shows *Blocked: development build* and is left alone. To publish a release, push a tag like `v1.0.1` on `main`, then press **Publish** on the draft release.
 
-```powershell
-docker compose -f docker/compose.yaml run --rm tests
-```
-
-The Docker image is rebuilt on every run, so it always tests the current code.
-
-## Where ByteBough keeps its files
-Everything stays on your PC; nothing is sent anywhere.
-
-| File | Where |
-|---|---|
-| Settings | `%LOCALAPPDATA%\ByteBough\settings.json` |
-| Recent scans list | `%LOCALAPPDATA%\ByteBough\recent-scans.json` |
-| Saved scan results (`.bbscan`) | `%LOCALAPPDATA%\ByteBough\scans`, or the folder you pick in **Settings → Scan results** |
-| Clean-up log (one JSON line per item) | `%LOCALAPPDATA%\ByteBough\cleanup-log.jsonl` |
-
-ByteBough keeps full results for the 10 most recent scans and removes its own `.bbscan` file when a scan drops off the list. Turn off **Save full results** to keep only a summary.
-
-## Make a release
-Releases are built by GitHub Actions from a version tag on `main`:
-
-```powershell
-git checkout main
-git pull
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-The workflow (`.github/workflows/ci.yml`) builds and tests, builds the installer with that version, and creates a **draft** release with `ByteBough-Setup.exe` and `ByteBough-Setup.exe.sha256`. Open the draft on the Releases page, check it, and press **Publish**. Installed copies only see a release once it's published.
-
-To build the installer on your own PC (needs Inno Setup 6: `winget install JRSoftware.InnoSetup`):
-
-```powershell
-./installer/build-installer.ps1 -Version 1.0.1
-```
-
-It writes `artifacts\ByteBough-Setup.exe`.
-
-## Project layout
-| | |
-|---|---|
-| `src/ByteBough.Core` | Scanning engine, labels, Explorer logic, suggestions, duplicates, the clean-up plan and log, History and its CSV, saved results, the drive index format, settings, update checks. No Windows APIs, so its tests run in Docker |
-| `src/ByteBough.Windows` | Windows-only pieces: folder listing, the fast scan's MFT reader and its admin helper, drives, installed apps, known folders, the Recycle Bin and move clean-ups |
-| `src/ByteBough.App` | The WinUI 3 app: screens and view models. The same exe runs as the fast scan helper when started with `--index-helper` |
-| `tests/ByteBough.Core.Tests` | xUnit tests for Core; run on Windows and Linux |
-| `tests/ByteBough.Windows.Tests` | xUnit tests for the Windows pieces; Windows only, temp folders only |
-| `tools/make-playground.cs` | Makes the playground of test files |
+| Folder | What's in it |
+| --- | --- |
+| `src/ByteBough.Core` | Scanning engine, labels, suggestions, duplicates, the clean-up plan and log, History, settings and update checks. No Windows APIs |
+| `src/ByteBough.Windows` | Folder listing, fast scan's drive index reader and admin helper, drives, installed apps, Recycle Bin and move clean-ups |
+| `src/ByteBough.App` | The WinUI 3 app: screens and view models |
+| `tests/` | xUnit tests for Core (Windows and Linux) and for the Windows pieces (Windows only, temp folders only) |
+| `docker/` | The Linux test container |
 | `installer/` | The Inno Setup script and `build-installer.ps1` |
-| `docker/` | The test container |
-| `docs/design.md` | The full design. Screens: `docs/designs/png/` (pictures) and `docs/designs/html/` (clickable) |
-| `docs/plans/` | The plan for each phase, and the decisions made while building it (`phase-N-rulings.md`) |
+| `tools/` | The playground maker and a fake update feed for testing updates |
+| `docs/` | The design, screen designs, each phase's plan, and the images in this README |
+| `.github/workflows/` | Build, test and release |
 
-## How this project started
-`FIRST-PROMPT.md` is the master prompt that started the build in Claude Code, and `CLAUDE.md` holds the standing instructions Claude Code reads every session.
+<p align="center"><img src="docs/readme/wave.svg" width="100%" alt=""></p>
+
+<p align="center"><sub>Built by Dray McFarlane · <a href="https://drayspo.com">drayspo.com</a></sub></p>
