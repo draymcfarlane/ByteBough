@@ -20,7 +20,7 @@ ByteBough checks for updates when it starts (turn that off in **Settings → Upd
 The first time ByteBough opens it shows a short welcome and asks whether to turn on **fast scan**. You can change that any time in Settings.
 
 ## Fast scan
-Fast scan reads a drive's file index directly, so a full drive takes seconds instead of minutes (it helps most when the drive hasn't been read recently). It works on local NTFS drives, which is nearly every Windows drive; USB sticks formatted FAT32 or exFAT, and network folders, use the standard scan with a note saying why.
+Fast scan reads a drive's file index directly, so a full drive takes seconds instead of minutes (it helps most when the drive hasn't been read recently). It works on local NTFS drives, which is nearly every Windows drive; USB sticks formatted FAT32 or exFAT, network folders, and folders reached through a junction or symbolic link use the standard scan with a note saying why.
 
 Reading the index needs admin rights, so the first fast scan after you start ByteBough shows Windows' admin prompt. Only a small helper runs as admin: ByteBough.exe started in a special mode that reads the drive read-only, sends the index back over a private pipe, and closes with ByteBough. The window, Explorer and clean-up never run as admin. If you say No, that scan runs as a standard scan.
 
