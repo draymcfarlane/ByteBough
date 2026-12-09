@@ -5,8 +5,8 @@ It scans drives and folders, labels what it finds, suggests what you could clear
 
 ## Install
 1. Download `ByteBough-Setup.exe` from the [Releases page](https://github.com/draymcfarlane/ByteBough/releases).
-2. Run it. By default it installs for your account only, so it doesn't need admin (you can choose to install for everyone instead).
-3. Pick where to install it. Any local drive works; your settings, saved scans and the clean-up log stay in `%LOCALAPPDATA%\ByteBough` either way. Updates go into the same folder. To move ByteBough later, uninstall it and install it again.
+2. Run it. By default it installs for all users, so Windows asks for admin permission (updates ask again). You can choose to install only for your account instead, which needs no admin, but then fast scan isn't available.
+3. Pick where to install it. Any local drive works; your settings, saved scans and the clean-up log stay in `%LOCALAPPDATA%\ByteBough` either way. For fast scan, keep the suggested Program Files folder (or another folder only administrators can change). Updates go into the same folder. To move ByteBough later, uninstall it and install it again.
 
 **"Windows protected your PC"**: the installer isn't code-signed yet, so Microsoft Defender SmartScreen warns about it. Click **More info**, check the publisher line says *Unknown publisher* and the file came from the Releases page above, then click **Run anyway**. Each release also has `ByteBough-Setup.exe.sha256` if you want to check the download:
 
@@ -23,6 +23,8 @@ The first time ByteBough opens it shows a short welcome and asks whether to turn
 Fast scan reads a drive's file index directly, so a full drive takes seconds instead of minutes (it helps most when the drive hasn't been read recently). It works on local NTFS drives, which is nearly every Windows drive; USB sticks formatted FAT32 or exFAT, network folders, and folders reached through a junction or symbolic link use the standard scan with a note saying why.
 
 Reading the index needs admin rights, so the first fast scan after you start ByteBough shows Windows' admin prompt. Only a small helper runs as admin: ByteBough.exe started in a special mode that reads the drive read-only, sends the index back over a private pipe, and closes with ByteBough. The window, Explorer and clean-up never run as admin. If you say No, that scan runs as a standard scan.
+
+Because the helper is ByteBough.exe itself, fast scan needs ByteBough installed **for all users** (Setup's default, in Program Files). A "just me" install lives in a folder any program running as you can change, so there fast scans run as standard scans, with a note saying why.
 
 ## Clean-up and its safety rules
 Tick items in **Explorer** or **Suggestions**, then **Clean up…**:
