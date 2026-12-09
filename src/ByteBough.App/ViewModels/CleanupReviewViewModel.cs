@@ -148,6 +148,13 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
     [ObservableProperty]
     public partial bool IsCancelling { get; private set; }
 
+    /// <summary>Shown under the progress when the window is closed during a clean-up: it waits for the clean-up.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWaitNote))]
+    public partial string? WaitNote { get; private set; }
+
+    public bool HasWaitNote => WaitNote is not null;
+
     public bool HasProblems => Problems.Count > 0;
 
     // Fixed wording from the designs.
@@ -251,9 +258,11 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
         var progress = new Progress<CleanupProgress>(p =>
         {
             ProgressText = CleanupWording.Running(p);
-            ProgressPercent = p.Total == 0 ? 0 : 100.0 * p.Done / p.Total;
+            ProgressPercent = 100.0 * p.Fraction;
         });
 
+        void OnCloseBlocked(object? sender, EventArgs e) => WaitNote = CleanupWording.StillCleaningUp;
+        cleanups.CloseBlocked += OnCloseBlocked;
         try
         {
             Report = await cleanups.RunAsync(_session, Ticked(), _prechecks, Destination,
@@ -272,6 +281,7 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
         finally
         {
             _cancel = null;
+            cleanups.CloseBlocked -= OnCloseBlocked;
         }
 
         Finished?.Invoke();
@@ -342,21 +352,21 @@ public sealed partial class CleanupReviewViewModel(CleanupService cleanups, IFol
         var leftOut = CleanupPlanner.LeftOutUpFront(prechecks, Destination, _skipTooBig);
         if (leftOut.Count > 0)
         {
-            Problems.Add(new CleanupProblemViewModel(CleanupWording.TooBigNote(leftOut.Count, leftOut.Sum(p => p.Item.Size)), null));
+            Problems.Add(new CleanupProblemViewModel(CleanupWording.TooBigNote(leftOut.Count, leftOut.Sum(p => p.Size)), null));
         }
 
         foreach (var precheck in prechecks.Where(p => p.Problem is not (PrecheckProblem.None or PrecheckProblem.NotEnoughSpace)
-            && !leftOut.Any(l => ReferenceEquals(l.Item, p.Item))))
+            && !leftOut.Any(l => ReferenceEquals(l, p))))
         {
             var row = Items.First(r => ReferenceEquals(r.Item, precheck.Item));
-            Problems.Add(new CleanupProblemViewModel(CleanupWording.Problem(precheck.Item, precheck.Problem), row));
+            Problems.Add(new CleanupProblemViewModel(CleanupWording.Problem(precheck), row));
         }
 
         // Not enough room keeps Continue disabled until you untick items or pick another folder.
         var tooBig = prechecks.Where(p => p.Problem == PrecheckProblem.NotEnoughSpace).ToList();
         if (tooBig.Count > 0 && plan.Folder is { } folder)
         {
-            Problems.Add(new CleanupProblemViewModel(CleanupWording.NotEnoughSpace(folder, tooBig.Sum(p => p.Item.Size)), null));
+            Problems.Add(new CleanupProblemViewModel(CleanupWording.NotEnoughSpace(folder, CleanupPlanner.SpaceNeeded(prechecks)), null));
         }
 
         var folderProblem = CleanupPlanner.CheckFolder(plan);

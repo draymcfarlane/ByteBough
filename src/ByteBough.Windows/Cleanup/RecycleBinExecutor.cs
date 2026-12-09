@@ -64,7 +64,8 @@ public sealed class RecycleBinExecutor(CleanupLock cleanupLock, CleanupLog log) 
 
     private List<ItemOutcome> Run(CleanupPlan plan, IProgress<CleanupProgress> progress, CancellationToken ct)
     {
-        var work = plan.Items.SelectMany(item => item.Nodes.Select(node => (Item: item, Node: node))).ToList();
+        var work = plan.Items.SelectMany((item, row) => item.Nodes.Select(node => (Item: item, Row: row, Node: node))).ToList();
+        var rows = plan.Items.Count;
         var outcomes = new List<ItemOutcome>(work.Count);
         var batch = plan.Batch;
 
@@ -81,12 +82,24 @@ public sealed class RecycleBinExecutor(CleanupLock cleanupLock, CleanupLog log) 
 
         for (var i = 0; i < work.Count; i++)
         {
-            var (item, node) = work[i];
-            progress.Report(new CleanupProgress(i, work.Count, item.Title));
+            var (item, row, node) = work[i];
 
-            var outcome = stopped is not null || ct.IsCancellationRequested
-                ? new ItemOutcome(item, node.FullPath, OutcomeKind.Cancelled, node.SizeOnDisk, Detail: stopped)
-                : RecycleOne(item, node);
+            // The words count rows, as Step 2 does ("Move 5 items", then "Moving 1 of 5"); the bar counts paths.
+            progress.Report(new CleanupProgress(row, rows, item.Title) { Fraction = (double)i / work.Count });
+
+            ItemOutcome outcome;
+            try
+            {
+                outcome = stopped is not null || ct.IsCancellationRequested
+                    ? new ItemOutcome(item, node.FullPath, OutcomeKind.Cancelled, node.SizeOnDisk, Detail: stopped)
+                    : RecycleOne(item, node);
+            }
+            catch (Exception e)
+            {
+                // Something unexpected fails only this path; the rest still go.
+                outcome = new ItemOutcome(item, node.FullPath, OutcomeKind.Failed, node.SizeOnDisk, Detail: e.Message);
+            }
+
             outcomes.Add(outcome);
 
             if (stopped is null)
@@ -95,14 +108,14 @@ public sealed class RecycleBinExecutor(CleanupLock cleanupLock, CleanupLog log) 
                 {
                     log.Append(CleanupLogEntry.For(outcome, batch, CleanupDestination.RecycleBin, null, DateTime.UtcNow));
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                catch (Exception)
                 {
                     stopped = "The clean-up log couldn't be written, so ByteBough stopped.";
                 }
             }
         }
 
-        progress.Report(new CleanupProgress(work.Count, work.Count, ""));
+        progress.Report(new CleanupProgress(rows, rows, "") { Fraction = 1 });
         return outcomes;
     }
 
@@ -111,7 +124,8 @@ public sealed class RecycleBinExecutor(CleanupLock cleanupLock, CleanupLog log) 
         var path = node.FullPath;
         ItemOutcome Outcome(OutcomeKind kind, string? detail = null) => new(item, path, kind, node.SizeOnDisk, Detail: detail);
 
-        // Checked again just before acting: it can still be ticked, the development lock allows it, it still exists.
+        // Checked again just before acting: it can still be ticked, the development lock allows it, it still exists, and
+        // for a duplicate, the copy being kept is as it was.
         if (!Selection.CanSelect(node))
         {
             return Outcome(OutcomeKind.Failed, "It can't be ticked any more, so it was left alone.");
@@ -125,6 +139,11 @@ public sealed class RecycleBinExecutor(CleanupLock cleanupLock, CleanupLog log) 
         if (!Exists(path))
         {
             return Outcome(OutcomeKind.NotFound);
+        }
+
+        if (item.Keep is { } keep && KeptCopy.Changed(keep))
+        {
+            return Outcome(OutcomeKind.SkippedKeptCopyChanged);
         }
 
         var hr = NativeMethods.SHCreateItemFromParsingName(path, IntPtr.Zero, FileOperationIds.ShellItem, out var shellItem);

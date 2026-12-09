@@ -1,5 +1,7 @@
 using ByteBough.Core.Cleanup;
+using ByteBough.Core.Labels;
 using ByteBough.Core.Paths;
+using ByteBough.Core.Scanning;
 using ByteBough.Core.Tests.Fakes;
 
 namespace ByteBough.Core.Tests.Cleanup;
@@ -88,7 +90,7 @@ public class TreeUpdateTests
         var windows = TestScan.Find(root, "Windows");
         var (size, logical, files, folders) = (root.SizeOnDisk, root.LogicalSize, root.FileCount, root.FolderCount);
 
-        var moved = TreeUpdate.MoveInto(oldProject, windows, "old-project (2)");
+        var moved = TreeUpdate.MoveInto(oldProject, windows, "old-project (2)", new StubLabeler());
 
         Assert.NotNull(moved);
         Assert.Equal(WinPath.Combine(root.FullPath, @"Windows\old-project (2)"), moved.FullPath);
@@ -116,14 +118,40 @@ public class TreeUpdateTests
         TreeUpdate.Remove(pdf);
         var (size, files, folders) = (root.SizeOnDisk, root.FileCount, root.FolderCount);
 
-        Assert.Null(TreeUpdate.MoveInto(oldProject, notes, "old-project"));
-        Assert.Null(TreeUpdate.MoveInto(oldProject, oldProject, "old-project"));
-        Assert.Null(TreeUpdate.MoveInto(oldProject, TestScan.Find(root, @"Windows\notepad.exe"), "old-project"));
-        Assert.Null(TreeUpdate.MoveInto(pdf, windows, "c.pdf"));
-        Assert.Null(TreeUpdate.MoveInto(root, windows, "root"));
+        Assert.Null(TreeUpdate.MoveInto(oldProject, notes, "old-project", new StubLabeler()));
+        Assert.Null(TreeUpdate.MoveInto(oldProject, oldProject, "old-project", new StubLabeler()));
+        Assert.Null(TreeUpdate.MoveInto(oldProject, TestScan.Find(root, @"Windows\notepad.exe"), "old-project", new StubLabeler()));
+        Assert.Null(TreeUpdate.MoveInto(pdf, windows, "c.pdf", new StubLabeler()));
+        Assert.Null(TreeUpdate.MoveInto(root, windows, "root", new StubLabeler()));
 
         Assert.Same(oldProject, TestScan.Find(root, @"Users\you\Downloads\old-project"));
         Assert.Equal((size, files, folders), (root.SizeOnDisk, root.FileCount, root.FolderCount));
         Assert.Equal(["notepad.exe"], windows.Children.Select(c => c.Name));
+    }
+
+    // Task 10: a cache moved into a folder of yours isn't a cache there any more.
+    [Fact]
+    public async Task A_moved_cache_is_relabeled_at_its_new_place()
+    {
+        var labeler = new CacheUnderAppData();
+        var root = await TestScan.RootOf(new FakeDrive()
+            .File(@"Users\you\AppData\Local\npm-cache\x.bin", MB)
+            .File(@"Users\you\Archive\keep.txt", MB), labeler);
+        var cache = TestScan.Find(root, @"Users\you\AppData\Local\npm-cache");
+        Assert.Equal(LabelKind.Cache, cache.Label.Kind);
+
+        var moved = TreeUpdate.MoveInto(cache, TestScan.Find(root, @"Users\you\Archive"), "npm-cache", labeler);
+
+        Assert.NotNull(moved);
+        Assert.Equal(LabelKind.YourFiles, moved.Label.Kind);
+        Assert.Equal(LabelKind.YourFiles, TestScan.Find(root, @"Users\you\Archive\npm-cache\x.bin").Label.Kind);
+    }
+
+    private sealed class CacheUnderAppData : ILabeler
+    {
+        private static readonly Label Cache = new(LabelKind.Cache, "Cache", "test", Selectable: true);
+
+        public Label LabelFor(ScanNode node) =>
+            node.FullPath.Contains(@"\AppData\", StringComparison.OrdinalIgnoreCase) ? Cache : StubLabeler.Yours;
     }
 }

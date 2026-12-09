@@ -94,7 +94,7 @@ public sealed class ScanService(
     }
 
     /// <summary>The labeler for a scan. <paramref name="mineFolders"/> are the folders marked as yours in Settings → Labels.</summary>
-    private LabelEngine BuildLabeler(IReadOnlyList<string> mineFolders) =>
+    public LabelEngine BuildLabeler(IReadOnlyList<string> mineFolders) =>
         new(RuleSet.LoadBuiltIn(), knownFolders.Get(), installedApps.GetInstalledApps(), mineFolders);
 
     private async Task KeepWhenDoneAsync(ScanSession session, CancellationTokenSource cancel)

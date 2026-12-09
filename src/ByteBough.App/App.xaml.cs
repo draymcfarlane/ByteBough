@@ -40,7 +40,8 @@ public partial class App : Application
             Services.GetRequiredService<NavigationService>(),
             Services.GetRequiredService<UpdateViewModel>(),
             Services.GetRequiredService<ThemeService>(),
-            Services.GetRequiredService<SettingsService>());
+            Services.GetRequiredService<SettingsService>(),
+            Services.GetRequiredService<CleanupService>());
         Services.GetRequiredService<WindowContext>().Window = window;
         _window = window;
         _window.Activate();

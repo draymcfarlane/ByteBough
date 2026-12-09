@@ -213,4 +213,54 @@ public class CleanupPlannerTests
 
         Assert.Equal("Clean up 2 items (8.0 MB)", CleanupPlanner.Step1Title([Cache, Report], prechecks));
     }
+
+    // Task 10: a path that can't go (too big for the Recycle Bin, say) no longer holds back the rest of its row.
+    [Fact]
+    public async Task A_problem_with_one_path_leaves_the_rest_of_the_row()
+    {
+        await ScanAsync();
+        var ticks = new SuggestionTicks();
+        ticks.Tick(Row("old project", @"Users\you\Downloads\old-project\report_v1.docx", @"Users\you\Downloads\old-project\report_v2.docx"));
+        var ticked = CleanupPlanner.FromTicks(ticks);
+        var v1 = _c.Node(@"Users\you\Downloads\old-project\report_v1.docx");
+        var v2 = _c.Node(@"Users\you\Downloads\old-project\report_v2.docx");
+        Precheck[] prechecks = [new(ticked[0], PrecheckProblem.TooBigForRecycleBin, v2, v2.SizeOnDisk)];
+
+        var toAct = CleanupPlanner.ToAct(ticked, prechecks);
+
+        var rest = Assert.Single(toAct);
+        Assert.Equal([v1], rest.Nodes);
+        Assert.Equal(2 * MB, rest.Size);
+        Assert.Equal("Clean up 1 item (2.0 MB)", CleanupPlanner.Step1Title(ticked, prechecks));
+        Assert.Equal("report_v2.docx (3.0 MB) is too big for the Recycle Bin. It will be skipped, not deleted permanently.",
+            CleanupWording.Problem(prechecks[0]));
+
+        // The Result page shows the row that was ticked: partly in the Recycle Bin, and v2 skipped.
+        var skipped = CleanupPlanner.Skipped(ticked, prechecks);
+        Assert.Equal([(v2.FullPath, OutcomeKind.SkippedTooBig)], skipped.Select(o => (o.Path, o.Kind)));
+        var outcomes = CleanupPlanner.ToTickedRows([new ItemOutcome(rest, v1.FullPath, OutcomeKind.Recycled, v1.SizeOnDisk), .. skipped], ticked);
+        var row = Assert.Single(CleanupSummary.From(ticked, outcomes).Rows);
+        Assert.Equal((OutcomeKind.SkippedTooBig, 2 * MB, true), (row.Kind, row.Size, row.Partly));
+    }
+
+    [Fact]
+    public async Task A_duplicate_row_remembers_the_copy_being_kept()
+    {
+        await ScanAsync();
+        var keep = _c.Node(@"Users\you\Documents\photo.jpg");
+        var ticks = new SuggestionTicks();
+        ticks.Tick(Row("photo.jpg (2 copies)", @"Users\you\Documents\photo (1).jpg") with { CopiesOf = "photo.jpg", Keep = keep });
+
+        Assert.Same(keep, Assert.Single(CleanupPlanner.FromTicks(ticks)).Keep);
+    }
+
+    [Fact]
+    public void The_space_a_move_needs_is_what_the_check_counted()
+    {
+        // The check counts what the copies need (not the rows' sizes), and only for rows it flagged.
+        Precheck[] prechecks = [new(Cache, PrecheckProblem.NotEnoughSpace, null, 7 * MB), new(Report, PrecheckProblem.None),
+            new(Backup, PrecheckProblem.NotEnoughSpace, null, 5 * MB)];
+
+        Assert.Equal(12 * MB, CleanupPlanner.SpaceNeeded(prechecks));
+    }
 }

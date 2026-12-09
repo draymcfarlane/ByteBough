@@ -173,6 +173,7 @@ public class SuggestionsBuilderTests
                 Assert.Equal(@"Keeping Downloads\ubuntu-24.04.iso · removing Desktop\ubuntu-24.04 (1).iso", ubuntu.Detail);
                 Assert.Equal(20 * MB, ubuntu.Size);
                 Assert.Equal("ubuntu-24.04.iso", ubuntu.CopiesOf);
+                Assert.EndsWith(@"\Downloads\ubuntu-24.04.iso", ubuntu.Keep?.FullPath);
             },
             photo =>
             {

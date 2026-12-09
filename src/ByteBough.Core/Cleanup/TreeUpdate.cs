@@ -1,5 +1,6 @@
 using ByteBough.Core.Paths;
 using ByteBough.Core.Scanning;
+using ByteBough.Core.Scans;
 
 namespace ByteBough.Core.Cleanup;
 
@@ -50,11 +51,12 @@ public static class TreeUpdate
 
     /// <summary>
     /// Moves <paramref name="node"/> into <paramref name="folder"/> as <paramref name="newName"/>, for a move into a
-    /// folder the scan also covers: sizes leave the old folders and arrive in the new ones, so the total stays.
+    /// folder the scan also covers: sizes leave the old folders and arrive in the new ones, so the total stays. It's
+    /// labeled again where it lands (<paramref name="labeler"/>): a cache moved into a folder of yours is yours there.
     /// Returns the node in its new place, or null when there's nothing to do: the node isn't in the tree (or is the
     /// root), or <paramref name="folder"/> is a file or inside the node itself.
     /// </summary>
-    public static ScanNode? MoveInto(ScanNode node, ScanNode folder, string newName)
+    public static ScanNode? MoveInto(ScanNode node, ScanNode folder, string newName, ILabeler labeler)
     {
         if (!folder.IsFolder)
         {
@@ -79,6 +81,7 @@ public static class TreeUpdate
         folder.PublishChildren([.. folder.Children, moved]);
         var (files, folders) = CountsOf(node);
         folder.AddToSelfAndAncestors(node.SizeOnDisk, node.LogicalSize, files, folders);
+        TreeLabeler.Apply(moved, labeler);
         return moved;
     }
 

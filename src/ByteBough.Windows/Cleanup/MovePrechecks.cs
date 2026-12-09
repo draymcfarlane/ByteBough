@@ -25,7 +25,11 @@ public sealed class MovePrechecks(IVolumeInfo volumes) : ICleanupPrechecks
             .Select(c => new Precheck(c.Item,
                 c.Gone ? PrecheckProblem.Gone
                 : tooLittleRoom && c.CopyBytes > 0 ? PrecheckProblem.NotEnoughSpace
-                : PrecheckProblem.None))
+                : PrecheckProblem.None)
+            {
+                // What the warning cites: for too little room, what this item's copies need, as counted here.
+                Size = tooLittleRoom && c.CopyBytes > 0 ? c.CopyBytes : c.Item.Size,
+            })
             .ToList();
     }
 

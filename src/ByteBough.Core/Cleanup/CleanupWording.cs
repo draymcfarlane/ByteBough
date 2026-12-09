@@ -24,6 +24,9 @@ public static class CleanupWording
     public const string ConfirmNote = "Every change is written to History.";
     public const string Back = "Back";
 
+    /// <summary>Closing the window while a clean-up runs: it waits instead (a move half done would leave copies).</summary>
+    public const string StillCleaningUp = "ByteBough is still cleaning up. Wait for it to finish before closing.";
+
     // Result
     public const string RecycleBinNote = "The green part is what you freed. Space comes back fully once you empty the Recycle Bin.";
 
@@ -32,17 +35,20 @@ public static class CleanupWording
     /// <summary>"Clean up 5 items (10.7 GB)".</summary>
     public static string Step1Title(int count, long size) => $"Clean up {Items(count)} ({ByteSize.Format(size)})";
 
-    /// <summary>The warning under an item with a problem: "old-backup.vhdx (18 GB) is too big for the Recycle Bin. …"</summary>
-    public static string Problem(CleanupItem item, PrecheckProblem problem)
+    /// <summary>
+    /// The warning under an item with a problem: "old-backup.vhdx (18 GB) is too big for the Recycle Bin. …". When
+    /// it's one path of a row, it names that path and its own size.
+    /// </summary>
+    public static string Problem(Precheck precheck)
     {
-        var what = $"{item.Title} ({ByteSize.Format(item.Size)})";
-        return problem switch
+        var what = $"{precheck.Node?.Name ?? precheck.Item.Title} ({ByteSize.Format(precheck.Size)})";
+        return precheck.Problem switch
         {
             PrecheckProblem.TooBigForRecycleBin => $"{what} is too big for the Recycle Bin. {Skipped}",
             PrecheckProblem.NoRecycleBinOnDrive => $"{what} is on a drive without a Recycle Bin. {Skipped}",
             PrecheckProblem.NetworkDrive => $"{what} is on a network drive. {Skipped}",
             PrecheckProblem.Gone => $"{what} no longer exists.",
-            _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "This problem has no per-item warning."),
+            _ => throw new ArgumentOutOfRangeException(nameof(precheck), precheck.Problem, "This problem has no per-item warning."),
         };
     }
 
@@ -145,6 +151,7 @@ public static class CleanupWording
         OutcomeKind.Failed => "Failed",
         OutcomeKind.Blocked => "Blocked: development build",
         OutcomeKind.Cancelled => "Cancelled",
+        OutcomeKind.SkippedKeptCopyChanged => "Skipped: the copy being kept changed",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

@@ -251,6 +251,49 @@ public class RecycleBinExecutorTests
         });
     }
 
+    // ---- Task 10 ----
+
+    [Fact]
+    public async Task Progress_counts_items()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        temp.File($"{name}-a1.txt", 10);
+        temp.File($"{name}-a2.txt", 10);
+        temp.File($"{name}-b.txt", 10);
+        var root = await ScanAsync(temp.Root);
+        var a = new CleanupItem("row a", [Find(root, $"{name}-a1.txt"), Find(root, $"{name}-a2.txt")], 20);
+        var b = new CleanupItem("row b", [Find(root, $"{name}-b.txt")], 10);
+        var progress = new ProgressLog();
+
+        await RunAsync(new CleanupPlan([a, b], CleanupDestination.RecycleBin, null), new CleanupLog(logs.Root), progress: progress);
+
+        // "Move 2 items" is followed by "Moving 1 of 2", "Moving 2 of 2": rows, not paths. The bar moves by paths,
+        // so a row of hundreds of files doesn't leave it standing still.
+        Assert.All(progress.Reports, r => Assert.Equal(2, r.Total));
+        Assert.Equal([(0, "row a", 0.0), (0, "row a", 1.0 / 3), (1, "row b", 2.0 / 3), (2, "", 1.0)],
+            progress.Reports.Select(r => (r.Done, r.CurrentTitle, r.Fraction)));
+    }
+
+    [Fact]
+    public async Task Copies_are_kept_when_the_kept_copy_changed()
+    {
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        var keep = temp.File($"{name}.txt", 10);
+        var copy = temp.File($"{name} (1).txt", 10);
+        var root = await ScanAsync(temp.Root);
+        var item = new CleanupItem($"1 copy of {name}.txt", [Find(root, $"{name} (1).txt")], 10) { Keep = Find(root, $"{name}.txt") };
+        File.AppendAllText(keep, "edited");
+
+        var outcomes = await RunAsync(new CleanupPlan([item], CleanupDestination.RecycleBin, null), new CleanupLog(logs.Root));
+
+        Assert.Equal([OutcomeKind.SkippedKeptCopyChanged], outcomes.Select(o => o.Kind));
+        Assert.True(File.Exists(copy));
+    }
+
     private sealed class Undo(Action undo) : IDisposable
     {
         public void Dispose() => undo();

@@ -11,8 +11,12 @@ namespace ByteBough.Windows.Cleanup;
 /// </summary>
 public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, CleanupLog log) : ICleanupExecutor
 {
+    private const int E_ACCESSDENIED = unchecked((int)0x80070005);
     private const int ERROR_SHARING_VIOLATION = unchecked((int)0x80070020);
     private const int ERROR_LOCK_VIOLATION = unchecked((int)0x80070021);
+
+    /// <summary>A copy's name until it's checked: "photo.jpg.bytebough-partial". One cut short is plainly unfinished.</summary>
+    internal const string PartialSuffix = ".bytebough-partial";
 
     // The attributes a copy keeps. The others (compressed, encrypted, sparse, links) describe how a file is stored.
     private const FileAttributes KeptAttributes =
@@ -33,7 +37,8 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
 
     private List<ItemOutcome> Run(CleanupPlan plan, string folder, IProgress<CleanupProgress> progress, CancellationToken ct)
     {
-        var work = plan.Items.SelectMany(item => item.Nodes.Select(node => (Item: item, Node: node))).ToList();
+        var work = plan.Items.SelectMany((item, row) => item.Nodes.Select(node => (Item: item, Row: row, Node: node))).ToList();
+        var rows = plan.Items.Count;
         var batch = plan.Batch;
 
         // Safety rule 5: no clean-up without its log. If the log can't be written, nothing is touched.
@@ -61,80 +66,130 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
             {
                 log.Append(CleanupLogEntry.For(outcome, batch, CleanupDestination.Folder, folder, DateTime.UtcNow));
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception)
             {
                 logBroken = true;
             }
         }
 
-        if (WhyNothingMoves(plan, folder, work) is { } stop)
+        // Which paths are renamed (on the folder's own drive) and which are copied, decided once. Asking can fail
+        // unexpectedly; then that path fails and the rest carry on.
+        var folderVolume = VolumeIdOrNull(folder);
+        var ways = work.Select(w => WayOf(w.Node.FullPath, folderVolume)).ToList();
+
+        if (WhyNothingMoves(plan, folder, work.Select((w, i) => (w.Node, ways[i])).ToList()) is { } stop)
         {
             for (var i = 0; i < work.Count; i++)
             {
                 Record(i, Outcome(work[i].Item, work[i].Node, stop.Kind, detail: stop.Detail));
             }
 
-            progress.Report(new CleanupProgress(work.Count, work.Count, ""));
+            progress.Report(new CleanupProgress(rows, rows, "") { Fraction = 1 });
             return [.. outcomes.Select(o => o!)];
         }
 
-        // Step 1: rename what's on the folder's drive; copy and check everything else.
-        var folderVolume = volumes.VolumeId(folder);
+        // Step 1: rename what's on the folder's drive; copy and check everything else, until a copy fails.
         var copies = new List<(int Index, string Copy, List<Entry> Original)>();
         var copyFailed = false;
         for (var i = 0; i < work.Count; i++)
         {
-            var (item, node) = work[i];
-            progress.Report(new CleanupProgress(i, work.Count, item.Title));
+            var (item, row, node) = work[i];
 
-            if (logBroken || ct.IsCancellationRequested)
+            // The words count rows, as Step 2 does ("Move 5 items", then "Moving 1 of 5"); the bar counts paths.
+            progress.Report(new CleanupProgress(row, rows, item.Title) { Fraction = (double)i / work.Count });
+
+            try
             {
-                Record(i, Outcome(item, node, OutcomeKind.Cancelled,
-                    detail: logBroken ? "The clean-up log couldn't be written, so ByteBough stopped." : null));
-            }
-            else if (Recheck(node) is { } skip)
-            {
-                Record(i, Outcome(item, node, skip.Kind, detail: skip.Detail));
-            }
-            else if (MovePrechecks.IsRename(volumes, node.FullPath, folderVolume))
-            {
-                Record(i, Rename(item, node, folder));
-            }
-            else
-            {
-                var copy = FreeName(folder, Path.GetFileName(node.FullPath), Directory.Exists(node.FullPath));
-                var (original, failure) = CopyAndCheck(node.FullPath, copy);
-                if (original is not null)
+                if (logBroken || ct.IsCancellationRequested)
                 {
-                    copies.Add((i, copy, original));
+                    Record(i, Outcome(item, node, OutcomeKind.Cancelled,
+                        detail: logBroken ? "The clean-up log couldn't be written, so ByteBough stopped." : null));
+                }
+                else if (ways[i].Error is { } error)
+                {
+                    Record(i, Outcome(item, node, OutcomeKind.Failed, detail: error));
+                }
+                else if (Recheck(item, node) is { } skip)
+                {
+                    Record(i, Outcome(item, node, skip.Kind, detail: skip.Detail));
+                }
+                else if (ways[i].IsRename)
+                {
+                    Record(i, Rename(item, node, folder));
+                }
+                else if (copyFailed)
+                {
+                    // Copying stops at the first failure: every original stays anyway, so more copies would only be left over.
+                    Record(i, Outcome(item, node, OutcomeKind.Cancelled, detail: "Another item couldn't be copied, so this one wasn't moved."));
                 }
                 else
                 {
-                    copyFailed = true;
-                    Record(i, Outcome(item, node, OutcomeKind.Failed, detail: failure));
+                    var (copy, original, failure) = CopyAndCheck(node.FullPath, folder);
+                    if (copy is not null && original is not null)
+                    {
+                        copies.Add((i, copy, original));
+                    }
+                    else
+                    {
+                        copyFailed = true;
+                        Record(i, Outcome(item, node, OutcomeKind.Failed, detail: failure));
+                    }
                 }
+            }
+            catch (Exception e)
+            {
+                // Something unexpected fails only this path. Copies catch their own errors, so nothing is half copied here.
+                Record(i, Outcome(item, node, OutcomeKind.Failed, detail: e.Message));
             }
         }
 
-        // Step 2: the originals of the copies go only if every copy worked and nothing was cancelled.
+        // Step 2: the originals of the copies go only if every copy worked and nothing was cancelled. A cancel that
+        // came while the last item was being copied is seen here, before anything is removed.
+        progress.Report(new CleanupProgress(rows, rows, "") { Fraction = 1 });
         var keepReason = copyFailed ? "Another item couldn't be copied, so every original was kept."
-            : outcomes.Any(o => o?.Kind == OutcomeKind.Cancelled) ? "The move was cancelled, so every original was kept."
+            : ct.IsCancellationRequested || outcomes.Any(o => o?.Kind == OutcomeKind.Cancelled) ? "The move was cancelled, so every original was kept."
             : null;
         foreach (var (index, copy, original) in copies)
         {
-            var (item, node) = work[index];
+            var (item, _, node) = work[index];
             var reason = logBroken ? "The clean-up log couldn't be written, so the original was kept." : keepReason;
             Record(index, reason is null
                 ? RemoveOriginal(item, node, copy, original)
                 : Outcome(item, node, OutcomeKind.CopiedOriginalKept, copy, reason));
         }
 
-        progress.Report(new CleanupProgress(work.Count, work.Count, ""));
         return [.. outcomes.Select(o => o!)];
     }
 
+    /// <summary>A path is renamed into the folder when it's on the folder's own drive, and copied otherwise.</summary>
+    private readonly record struct Way(bool IsRename, string? Error);
+
+    private Way WayOf(string path, string? folderVolume)
+    {
+        try
+        {
+            return new Way(MovePrechecks.IsRename(volumes, path, folderVolume), null);
+        }
+        catch (Exception e)
+        {
+            return new Way(false, e.Message);
+        }
+    }
+
+    private string? VolumeIdOrNull(string folder)
+    {
+        try
+        {
+            return volumes.VolumeId(folder);
+        }
+        catch (Exception)
+        {
+            return null; // unknown: everything is copied and checked, the careful way
+        }
+    }
+
     /// <summary>What stops the whole move before anything is touched: the lock, the folder itself, or space.</summary>
-    private (OutcomeKind Kind, string Detail)? WhyNothingMoves(CleanupPlan plan, string folder, List<(CleanupItem Item, ScanNode Node)> work)
+    private (OutcomeKind Kind, string Detail)? WhyNothingMoves(CleanupPlan plan, string folder, List<(ScanNode Node, Way Way)> work)
     {
         if (!cleanupLock.Allows(folder))
         {
@@ -155,17 +210,19 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
             return (OutcomeKind.Failed, $"The folder couldn't be used: {e.Message}");
         }
 
-        var folderVolume = volumes.VolumeId(folder);
         var needed = work
-            .Where(w => Exists(w.Node.FullPath) && !MovePrechecks.IsRename(volumes, w.Node.FullPath, folderVolume))
+            .Where(w => w.Way is { IsRename: false, Error: null } && Exists(w.Node.FullPath))
             .Sum(w => MovePrechecks.CopySize(w.Node));
         return needed > 0 && FreeBytesOrMax(folder) < needed
             ? (OutcomeKind.Failed, CleanupWording.NotEnoughSpace(folder, needed))
             : null;
     }
 
-    /// <summary>Checked again just before acting: it can still be ticked, the development lock allows it, it exists.</summary>
-    private (OutcomeKind Kind, string? Detail)? Recheck(ScanNode node)
+    /// <summary>
+    /// Checked again just before acting: it can still be ticked, the development lock allows it, it exists, and for a
+    /// duplicate, the copy being kept is as it was.
+    /// </summary>
+    private (OutcomeKind Kind, string? Detail)? Recheck(CleanupItem item, ScanNode node)
     {
         if (!Selection.CanSelect(node))
         {
@@ -177,7 +234,12 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
             return (OutcomeKind.Blocked, null);
         }
 
-        return Exists(node.FullPath) ? null : (OutcomeKind.NotFound, null);
+        if (!Exists(node.FullPath))
+        {
+            return (OutcomeKind.NotFound, null);
+        }
+
+        return item.Keep is { } keep && KeptCopy.Changed(keep) ? (OutcomeKind.SkippedKeptCopyChanged, null) : null;
     }
 
     private static ItemOutcome Rename(CleanupItem item, ScanNode node, string folder)
@@ -200,49 +262,98 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            var accessDenied = e is UnauthorizedAccessException or IOException { HResult: E_ACCESSDENIED };
             var kind = e switch
             {
                 FileNotFoundException or DirectoryNotFoundException => OutcomeKind.NotFound,
-                UnauthorizedAccessException => OutcomeKind.SkippedNeedsAdmin,
                 IOException { HResult: ERROR_SHARING_VIOLATION or ERROR_LOCK_VIOLATION } => OutcomeKind.InUse,
+
+                // Windows says "access denied" when it won't rename a folder because a file inside is open.
+                _ when accessDenied && isFolder && HasOpenFile(path) => OutcomeKind.InUse,
+                _ when accessDenied => OutcomeKind.SkippedNeedsAdmin,
                 _ => OutcomeKind.Failed,
             };
             return Outcome(item, node, kind, detail: e.Message);
         }
     }
 
-    /// <summary>
-    /// Copies a file or folder and checks the copy has the same files and folders, each file the same length.
-    /// Returns what the original looked like, or why the copy failed. A failed copy is taken away again, but only
-    /// the files and folders this copy made.
-    /// </summary>
-    private static (List<Entry>? Original, string? Failure) CopyAndCheck(string path, string copy)
+    /// <summary>True when another program has a file in <paramref name="folder"/> open (it can't be opened exclusively).</summary>
+    private static bool HasOpenFile(string folder)
     {
-        var made = new List<string>();
+        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true, RecurseSubdirectories = true };
         try
         {
-            var original = Snapshot(path);
-            if (File.Exists(path))
+            foreach (var file in Directory.EnumerateFiles(folder, "*", options))
             {
-                CopyFile(new FileInfo(path), copy, made);
+                try
+                {
+                    using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.None);
+                }
+                catch (IOException e) when (e.HResult is ERROR_SHARING_VIOLATION or ERROR_LOCK_VIOLATION)
+                {
+                    return true;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Can't read it: that's a permissions question, not an open file.
+                }
             }
-            else
-            {
-                CopyFolder(new DirectoryInfo(path), copy, made);
-            }
-
-            if (!Shape(Snapshot(copy)).SequenceEqual(Shape(original)))
-            {
-                Undo(made);
-                return (null, $"The copy of {Path.GetFileName(path)} didn't match the original.");
-            }
-
-            return (original, null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // The folder can't be listed, so nothing is known to be open in it.
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Copies a file or folder into <paramref name="folder"/> under a temporary name ("photo.jpg.bytebough-partial"),
+    /// checks the copy has the same files and folders, each file the same length, and only then gives it its real
+    /// name. Returns where the copy is and what the original looked like, or why the copy failed. A failed copy is
+    /// taken away again, but only the files and folders this copy made.
+    /// </summary>
+    private static (string? Copy, List<Entry>? Original, string? Failure) CopyAndCheck(string path, string folder)
+    {
+        var name = Path.GetFileName(path);
+        var made = new List<string>();
+        try
+        {
+            var isFolder = Directory.Exists(path);
+            var partial = FreeName(folder, name + PartialSuffix, isFolder);
+            var original = Snapshot(path);
+            if (isFolder)
+            {
+                CopyFolder(new DirectoryInfo(path), partial, made);
+            }
+            else
+            {
+                CopyFile(new FileInfo(path), partial, made);
+            }
+
+            if (!Shape(Snapshot(partial)).SequenceEqual(Shape(original)))
+            {
+                Undo(made);
+                return (null, null, $"The copy of {name} didn't match the original.");
+            }
+
+            var copy = FreeName(folder, name, isFolder);
+            if (isFolder)
+            {
+                Directory.Move(partial, copy);
+            }
+            else
+            {
+                File.Move(partial, copy, overwrite: false);
+            }
+
+            return (copy, original, null);
+        }
+        catch (Exception e)
+        {
+            // Anything at all, not only a disk error: a copy that didn't finish never counts as one.
             Undo(made);
-            return (null, $"Copying {Path.GetFileName(path)} failed: {e.Message}");
+            return (null, null, $"Copying {name} failed: {e.Message}");
         }
     }
 
@@ -337,7 +448,7 @@ public sealed class MoveExecutor(IVolumeInfo volumes, CleanupLock cleanupLock, C
                 : Outcome(item, node, OutcomeKind.CopiedOriginalKept, copy,
                     "Part of it changed or couldn't be removed while it was being moved, so that part stayed where it was.");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e)
         {
             return Outcome(item, node, OutcomeKind.CopiedOriginalKept, copy, $"The original couldn't be removed: {e.Message}");
         }

@@ -25,11 +25,30 @@ public sealed partial class CleanupService(
     AppState appState,
     ScanResultsStore results,
     SettingsService settings,
-    SuggestionsService suggestions) : ObservableObject
+    SuggestionsService suggestions,
+    ScanService scans) : ObservableObject
 {
     /// <summary>True while files are being moved; Update now waits (call 31).</summary>
     [ObservableProperty]
     public partial bool IsRunning { get; private set; }
+
+    /// <summary>Raised when the window's close button is pressed during a clean-up (the review dialog says to wait).</summary>
+    public event EventHandler? CloseBlocked;
+
+    /// <summary>
+    /// Called when the window is about to close. True means a clean-up is running and the window must stay open:
+    /// closing mid-move would leave copies behind and the log unfinished.
+    /// </summary>
+    public bool BlockClose()
+    {
+        if (!IsRunning)
+        {
+            return false;
+        }
+
+        CloseBlocked?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
 
     /// <summary>The last clean-up's report, which the Result page shows.</summary>
     public CleanupReport? LastReport { get; private set; }
@@ -69,12 +88,17 @@ public sealed partial class CleanupService(
                 : new MoveExecutor(volumes, cleanupLock, log);
             // Everything this clean-up logs, skipped items too, shares one batch: one row in History.
             var batch = CleanupPlan.NewBatch();
+            // Step 2 can act on part of a row (a path with a problem stays); the Result page shows each row as ticked.
             var done = acting.Count > 0
-                ? await executor.RunAsync(new CleanupPlan(acting, destination, folder) { Batch = batch }, progress, ct)
+                ? CleanupPlanner.ToTickedRows(await executor.RunAsync(new CleanupPlan(acting, destination, folder) { Batch = batch }, progress, ct), ticked)
                 : [];
             var skipped = await Task.Run(() => LogSkips(batch, ticked, prechecks, destination, folder));
 
-            UpdateScan(session, done);
+            // Something moved into a folder this scan covers is labeled again where it lands, by today's rules.
+            var landsInScan = done.Any(o => CleanupSummary.IsDone(o.Kind) && o.NewPath is { } to && WinPath.IsSameOrUnder(to, root));
+            var mineFolders = settings.Current.MineFolders;
+            var labeler = landsInScan ? await Task.Run(() => scans.BuildLabeler(mineFolders)) : null;
+            UpdateScan(session, done, labeler);
             var summary = CleanupSummary.From(ticked, [.. done, .. skipped]);
             var freeAfter = destination == CleanupDestination.RecycleBin
                 ? freeBefore + summary.Freed // the Recycle Bin is on the same drive: this is what emptying it gives back
@@ -91,25 +115,20 @@ public sealed partial class CleanupService(
         }
     }
 
-    /// <summary>Items still ticked with a problem are left alone; each is still written to the log (safety rule 5).</summary>
-    private List<ItemOutcome> LogSkips(string batch, IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks,
+    /// <summary>Paths still ticked with a problem are left alone; each is still written to the log (safety rule 5).</summary>
+    private IReadOnlyList<ItemOutcome> LogSkips(string batch, IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks,
         CleanupDestination destination, string? folder)
     {
-        var skipped = new List<ItemOutcome>();
-        foreach (var check in prechecks.Where(p => p.Problem != PrecheckProblem.None && ticked.Any(t => ReferenceEquals(t, p.Item))))
+        var skipped = CleanupPlanner.Skipped(ticked, prechecks);
+        foreach (var outcome in skipped)
         {
-            foreach (var node in check.Item.Nodes)
+            try
             {
-                var outcome = new ItemOutcome(check.Item, node.FullPath, CleanupPlanner.SkipOutcome(check.Problem), node.SizeOnDisk);
-                skipped.Add(outcome);
-                try
-                {
-                    log.Append(CleanupLogEntry.For(outcome, batch, destination, folder, DateTime.UtcNow));
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    // Nothing was done to these, so there's nothing left unrecorded that changed a file.
-                }
+                log.Append(CleanupLogEntry.For(outcome, batch, destination, folder, DateTime.UtcNow));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Nothing was done to these, so there's nothing left unrecorded that changed a file.
             }
         }
 
@@ -118,9 +137,10 @@ public sealed partial class CleanupService(
 
     /// <summary>
     /// Takes what went out of the scan, so Explorer shows it without a rescan. Something moved into a folder the scan
-    /// covers moves there in the tree. Duplicates that lost a copy are dropped, and the ticks are cleared.
+    /// covers moves there in the tree, labeled again by <paramref name="labeler"/>. Duplicates that lost a copy are
+    /// dropped, and the ticks are cleared.
     /// </summary>
-    private void UpdateScan(ScanSession session, IReadOnlyList<ItemOutcome> outcomes)
+    private void UpdateScan(ScanSession session, IReadOnlyList<ItemOutcome> outcomes, ILabeler? labeler)
     {
         var gone = new HashSet<ScanNode>(ReferenceEqualityComparer.Instance);
         foreach (var outcome in outcomes.Where(o => CleanupSummary.IsDone(o.Kind)))
@@ -134,7 +154,7 @@ public sealed partial class CleanupService(
             var newFolder = outcome.NewPath is { } newPath && WinPath.GetParent(newPath) is { } parent
                 ? TreeUpdate.Find(session.Root, parent)
                 : null;
-            if (newFolder is null || TreeUpdate.MoveInto(node, newFolder, WinPath.GetName(outcome.NewPath!)) is null)
+            if (newFolder is null || labeler is null || TreeUpdate.MoveInto(node, newFolder, WinPath.GetName(outcome.NewPath!), labeler) is null)
             {
                 TreeUpdate.Remove(node);
             }

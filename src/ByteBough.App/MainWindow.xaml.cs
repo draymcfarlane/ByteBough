@@ -17,7 +17,8 @@ public sealed partial class MainWindow : Window
 
     private readonly NavigationService _navigation;
 
-    public MainWindow(NavigationService navigation, UpdateViewModel updates, ThemeService theme, SettingsService settings)
+    public MainWindow(NavigationService navigation, UpdateViewModel updates, ThemeService theme, SettingsService settings,
+        CleanupService cleanups)
     {
         Updates = updates;
         InitializeComponent();
@@ -38,6 +39,9 @@ public sealed partial class MainWindow : Window
 
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale)));
+
+        // Closing mid-clean-up would leave a move half done: the window stays open, and the dialog says to wait.
+        AppWindow.Closing += (_, args) => args.Cancel = cleanups.BlockClose();
 
         _navigation.Attach(ContentFrame, Nav);
         Updates.DialogRequested += async (_, startDownload) => await ShowUpdateDialogAsync(startDownload);

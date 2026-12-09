@@ -201,6 +201,12 @@
                 TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
             <ProgressBar Maximum="100" Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" />
+            <!-- After the window's close button was pressed: it stays open until the clean-up is done. -->
+            <TextBlock
+                Foreground="{ThemeResource WarningAmberBrush}"
+                Text="{x:Bind ViewModel.WaitNote, Mode=OneWay}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.HasWaitNote, Mode=OneWay}" />
             <Button
                 Margin="0,6,0,0"
                 Padding="16,8"

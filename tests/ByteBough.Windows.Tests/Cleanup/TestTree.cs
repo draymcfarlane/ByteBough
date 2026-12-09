@@ -94,3 +94,40 @@ internal sealed class SubstDrive : IDisposable
         return process.ExitCode;
     }
 }
+
+/// <summary>Keeps every progress report, in order (the executors report on their own thread).</summary>
+internal sealed class ProgressLog : IProgress<CleanupProgress>
+{
+    private readonly List<CleanupProgress> _reports = [];
+
+    public IReadOnlyList<CleanupProgress> Reports
+    {
+        get
+        {
+            lock (_reports)
+            {
+                return [.. _reports];
+            }
+        }
+    }
+
+    public void Report(CleanupProgress value)
+    {
+        lock (_reports)
+        {
+            _reports.Add(value);
+        }
+    }
+}
+
+/// <summary>Runs <paramref name="action"/> when a report matches <paramref name="when"/>.</summary>
+internal sealed class OnReport(Func<CleanupProgress, bool> when, Action action) : IProgress<CleanupProgress>
+{
+    public void Report(CleanupProgress value)
+    {
+        if (when(value))
+        {
+            action();
+        }
+    }
+}

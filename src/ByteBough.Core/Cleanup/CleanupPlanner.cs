@@ -39,16 +39,74 @@ public static class CleanupPlanner
             {
                 // The review and the Result page show the title alone, so a duplicate row names only what goes.
                 var title = item.CopiesOf is { } kept ? CleanupWording.CopiesOf(mine.Count, kept) : item.Title;
-                items.Add(new CleanupItem(title, mine, mine.Sum(n => n.SizeOnDisk)));
+                items.Add(new CleanupItem(title, mine, mine.Sum(n => n.SizeOnDisk)) { Keep = item.Keep });
             }
         }
 
         return items;
     }
 
-    /// <summary>What Step 2 acts on: the ticked items with no problem.</summary>
-    public static IReadOnlyList<CleanupItem> ToAct(IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks) =>
-        ticked.Where(item => !prechecks.Any(p => ReferenceEquals(p.Item, item) && p.Problem != PrecheckProblem.None)).ToList();
+    /// <summary>
+    /// What Step 2 acts on: the ticked items without the paths that have a problem. An item whose problem is all of
+    /// it is left out; an item that loses only some paths goes as a smaller item with the rest.
+    /// </summary>
+    public static IReadOnlyList<CleanupItem> ToAct(IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks)
+    {
+        var items = new List<CleanupItem>();
+        foreach (var item in ticked)
+        {
+            var problems = ProblemsOf(item, prechecks);
+            if (problems.Count == 0)
+            {
+                items.Add(item);
+            }
+            else if (problems.All(p => p.Node is not null))
+            {
+                var rest = item.Nodes.Where(n => !problems.Any(p => ReferenceEquals(p.Node, n))).ToList();
+                if (rest.Count > 0)
+                {
+                    items.Add(item with { Nodes = rest, Size = rest.Sum(n => n.SizeOnDisk) });
+                }
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>The paths still ticked at Step 2 with a problem: each is left alone, with its skip chip, on its own row.</summary>
+    public static IReadOnlyList<ItemOutcome> Skipped(IReadOnlyList<CleanupItem> ticked, IReadOnlyList<Precheck> prechecks) =>
+        ticked
+            .SelectMany(item => ProblemsOf(item, prechecks))
+            .SelectMany(p => (p.Node is { } node ? [node] : p.Item.Nodes)
+                .Select(n => new ItemOutcome(p.Item, n.FullPath, SkipOutcome(p.Problem), n.SizeOnDisk)))
+            .ToList();
+
+    /// <summary>
+    /// Puts each outcome on the row that was ticked. Step 2 can act on part of a row (<see cref="ToAct"/>); the Result
+    /// page and History show the whole row, with what went and what was skipped.
+    /// </summary>
+    public static IReadOnlyList<ItemOutcome> ToTickedRows(IReadOnlyList<ItemOutcome> outcomes, IReadOnlyList<CleanupItem> ticked)
+    {
+        var rows = new Dictionary<string, CleanupItem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in ticked)
+        {
+            foreach (var node in item.Nodes)
+            {
+                rows.TryAdd(node.FullPath, item);
+            }
+        }
+
+        return outcomes
+            .Select(o => rows.TryGetValue(o.Path, out var row) && !ReferenceEquals(row, o.Item) ? o with { Item = row } : o)
+            .ToList();
+    }
+
+    /// <summary>The room a move needs, as the check counted it: "There isn't enough free space in E:\Archive (needs …)".</summary>
+    public static long SpaceNeeded(IReadOnlyList<Precheck> prechecks) =>
+        prechecks.Where(p => p.Problem == PrecheckProblem.NotEnoughSpace).Sum(p => p.Size);
+
+    private static List<Precheck> ProblemsOf(CleanupItem item, IReadOnlyList<Precheck> prechecks) =>
+        prechecks.Where(p => ReferenceEquals(p.Item, item) && p.Problem != PrecheckProblem.None).ToList();
 
     /// <summary>
     /// What Step 1 leaves out before the user sees it: with "Skip items too big for the Recycle Bin" on (Settings), an

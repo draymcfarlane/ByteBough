@@ -35,7 +35,7 @@ public class CleanupWordingTests
     [InlineData(PrecheckProblem.Gone, "old-backup.vhdx (18 GB) no longer exists.")]
     public void Problem_wording(PrecheckProblem problem, string expected)
     {
-        Assert.Equal(expected, CleanupWording.Problem(OldBackup, problem));
+        Assert.Equal(expected, CleanupWording.Problem(new Precheck(OldBackup, problem)));
         Assert.Equal("Skip it", CleanupWording.SkipIt);
     }
 
@@ -247,6 +247,7 @@ public class CleanupWordingTests
     [InlineData(OutcomeKind.Failed, "Failed")]
     [InlineData(OutcomeKind.Blocked, "Blocked: development build")]
     [InlineData(OutcomeKind.Cancelled, "Cancelled")]
+    [InlineData(OutcomeKind.SkippedKeptCopyChanged, "Skipped: the copy being kept changed")]
     public void Chip_wording(OutcomeKind kind, string chip) => Assert.Equal(chip, CleanupWording.Chip(kind));
 
     [Fact]
@@ -272,4 +273,8 @@ public class CleanupWordingTests
         Assert.Equal(@"Your default folder E:\Archive isn't available, so the Recycle Bin is picked.",
             CleanupWording.DefaultFolderMissing(Archive));
     }
+
+    [Fact]
+    public void Closing_during_a_clean_up_wording() =>
+        Assert.Equal("ByteBough is still cleaning up. Wait for it to finish before closing.", CleanupWording.StillCleaningUp);
 }
