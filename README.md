@@ -156,7 +156,7 @@ The screens were designed before any code was written. Every screen's design is 
 ## How it fits together
 
 ```mermaid
-flowchart LR
+flowchart TB
   you(["You"]) --> window["ByteBough window<br/>runs as you"]
   window -- "standard scan" --> drives[("Your drives")]
   window -- "fast scan: one admin prompt" --> helper["Fast scan helper<br/>read-only"]
