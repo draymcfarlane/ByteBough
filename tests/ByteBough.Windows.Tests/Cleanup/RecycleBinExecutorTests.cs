@@ -37,6 +37,24 @@ public class RecycleBinExecutorTests
     }
 
     [Fact]
+    public async Task Recycling_a_junction_leaves_the_folder_it_points_to()
+    {
+        // Explorer lists a junction at 0 B and it can be ticked: only the link may go, never what it points to.
+        using var temp = new TempFolder();
+        using var logs = new TempFolder();
+        var name = TestName();
+        temp.File($@"{name}-real\inside.txt", 20);
+        temp.Junction($"{name}-link", $"{name}-real");
+        var root = await ScanAsync(temp.Root);
+
+        var outcomes = await RunAsync(Plan(root, $"{name}-link"), new CleanupLog(logs.Root));
+
+        Assert.Equal([OutcomeKind.Recycled], outcomes.Select(o => o.Kind));
+        Assert.False(Directory.Exists(temp.PathOf($"{name}-link")));
+        Assert.True(File.Exists(temp.PathOf($@"{name}-real\inside.txt")));
+    }
+
+    [Fact]
     public async Task Missing_item_is_not_found_and_the_rest_continue()
     {
         using var temp = new TempFolder();

@@ -164,12 +164,14 @@ public class MftParserTests
     }
 
     [Fact]
-    public void A_reparse_point_whose_data_is_stored_elsewhere_is_treated_like_a_junction()
+    public void A_reparse_point_whose_data_is_stored_elsewhere_has_an_unknown_tag()
     {
+        // Its data (and tag) isn't fetched, so it could be a junction or a OneDrive folder: the walker treats a folder
+        // with tag 0 as one it couldn't read, never as an empty junction that could be ticked.
         var link = new FakeMftRecord(121, folder: true).Standard(FileAttributes.ReparsePoint).Name(Root, "odd link")
             .Reparse(0x9000001A, resident: false);
 
-        Assert.Equal(0xA0000003u, Assert.Single(Parse(link)).ReparseTag);
+        Assert.Equal(0u, Assert.Single(Parse(link)).ReparseTag);
     }
 
     [Fact]

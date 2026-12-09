@@ -15,14 +15,17 @@ public sealed class FastScanner : IFileSystemScanner
     private readonly IndexHelperClient _helper;
     private readonly Func<string, bool> _canFastScan;
     private readonly IDirectoryReader _standardReader;
+    private readonly Func<string, bool> _goesThroughLink;
 
     /// <param name="canFastScan">Whether a drive ("C:\") has an index the helper can read; <see cref="CanFastScan"/> in the app.</param>
     public FastScanner(IndexHelperClient helper, Func<string, bool> canFastScan)
-        : this(helper, canFastScan, new Win32DirectoryReader())
+        : this(helper, canFastScan, new Win32DirectoryReader(), GoesThroughLink)
     {
     }
 
-    internal FastScanner(IndexHelperClient helper, Func<string, bool> canFastScan, IDirectoryReader standardReader)
+    /// <param name="goesThroughLink"><see cref="GoesThroughLink"/> in the app; tests that aren't about links leave it out.</param>
+    internal FastScanner(IndexHelperClient helper, Func<string, bool> canFastScan, IDirectoryReader standardReader,
+        Func<string, bool>? goesThroughLink = null)
     {
         ArgumentNullException.ThrowIfNull(helper);
         ArgumentNullException.ThrowIfNull(canFastScan);
@@ -30,6 +33,7 @@ public sealed class FastScanner : IFileSystemScanner
         _helper = helper;
         _canFastScan = canFastScan;
         _standardReader = standardReader;
+        _goesThroughLink = goesThroughLink ?? (_ => false);
     }
 
     /// <summary>NTFS on a fixed or removable drive. False for anything else, including a drive that isn't there.</summary>
@@ -69,6 +73,11 @@ public sealed class FastScanner : IFileSystemScanner
             return Standard(FastScanWording.NotSupported);
         }
 
+        if (_goesThroughLink(rootPath))
+        {
+            return Standard(FastScanWording.LinkedFolder); // the index would describe the wrong place, or nothing
+        }
+
         DriveIndexReadResult result;
         try
         {
@@ -82,6 +91,35 @@ public sealed class FastScanner : IFileSystemScanner
         return result is { Status: DriveIndexStatus.Ok, Index: { } index }
             ? new ReaderChoice(index, ScanMethod.Fast, Note: null)
             : Standard(FastScanWording.NoteFor(result.Status) ?? FastScanWording.Failed);
+    }
+
+    /// <summary>
+    /// True when <paramref name="path"/>, or a folder above it, is a junction, a symbolic link or a mount point: its
+    /// contents are somewhere the drive's index doesn't describe there. A OneDrive folder is a reparse point too, but
+    /// not a link. A folder that can't be checked counts as a link, since the standard scan is right either way.
+    /// </summary>
+    internal static bool GoesThroughLink(string path)
+    {
+        var root = Path.GetPathRoot(path);
+        for (var folder = Path.TrimEndingDirectorySeparator(path);
+             !string.IsNullOrEmpty(folder) && !string.Equals(folder, root, StringComparison.OrdinalIgnoreCase);
+             folder = Path.GetDirectoryName(folder))
+        {
+            try
+            {
+                var info = new DirectoryInfo(folder);
+                if (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint) && info.LinkTarget is not null)
+                {
+                    return true;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private ReaderChoice Standard(string note) => new(_standardReader, ScanMethod.Standard, note);

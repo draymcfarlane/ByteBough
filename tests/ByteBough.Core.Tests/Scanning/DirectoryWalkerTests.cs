@@ -123,6 +123,26 @@ public class DirectoryWalkerTests
     }
 
     [Fact]
+    public async Task A_link_of_unknown_kind_is_not_entered_and_cant_be_ticked()
+    {
+        // Fast scan can't tell a junction from a OneDrive folder when NTFS stored the link's data outside the folder's
+        // record. Its contents are unknown, so it's treated like a folder ByteBough couldn't read.
+        var drive = new FakeDrive()
+            .File(@"Users\you\notes.txt", 1 * KB)
+            .UnknownLink(@"Users\you\OneDrive\Photos")
+            .File(@"Users\you\OneDrive\Photos\a.jpg", 1 * MB);
+
+        var session = await ScanAsync(drive);
+
+        var photos = Find(session.Root, @"Users\you\OneDrive\Photos");
+        Assert.Empty(photos.Children);
+        Assert.True(photos.CouldNotRead);
+        Assert.True(Find(session.Root, @"Users\you\OneDrive").HoldsUnreadable);
+        Assert.False(Selection.CanSelect(photos));
+        Assert.False(Selection.CanSelect(Find(session.Root, @"Users\you\OneDrive")));
+    }
+
+    [Fact]
     public async Task A_bind_link_to_a_folder_above_it_is_listed_but_not_entered_and_cant_be_ticked()
     {
         // Seen on Windows 11: an app package's LocalCache shows AppData itself (same folder ID, no reparse point),

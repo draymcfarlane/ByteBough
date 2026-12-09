@@ -100,6 +100,19 @@ public sealed class FakeDrive : IDirectoryReader
         return this;
     }
 
+    /// <summary>
+    /// A folder reparse point whose kind (tag) isn't known: fast scan finds its data stored elsewhere on the drive, so
+    /// it could be a junction or a OneDrive folder. Files can be added inside it, as if it were a real folder.
+    /// </summary>
+    public FakeDrive UnknownLink(string path)
+    {
+        string full = Full(path);
+        AddEntry(path, new DirectoryEntry(NameOf(path), true, 0, 0, FileAttributes.Directory | FileAttributes.ReparsePoint,
+            0, DefaultTime, DefaultTime, _nextFileId++));
+        _folders.TryAdd(full, []);
+        return this;
+    }
+
     /// <summary>A folder the scanner isn't allowed to read.</summary>
     public FakeDrive Denied(string path)
     {

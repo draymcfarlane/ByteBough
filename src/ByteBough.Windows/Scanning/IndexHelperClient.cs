@@ -38,6 +38,7 @@ public sealed class IndexHelperClient(IHelperLauncher launcher) : IDisposable
 
     private NamedPipeServerStream? _pipe; // connected to a running helper, or null
     private volatile bool _disposed;
+    private bool _neverConnected; // a helper started but didn't connect: it isn't started again this run
 
     /// <summary>True once you've said no to admin permission. Fast scan isn't asked for again this run.</summary>
     public bool Declined { get; private set; }
@@ -101,6 +102,11 @@ public sealed class IndexHelperClient(IHelperLauncher launcher) : IDisposable
             return NoAdmin;
         }
 
+        if (_neverConnected)
+        {
+            return Failed("The fast-scan helper didn't connect earlier, so it isn't started again until ByteBough restarts.");
+        }
+
         if (TrySend(volumeRoot))
         {
             return null; // the helper from an earlier scan
@@ -140,7 +146,7 @@ public sealed class IndexHelperClient(IHelperLauncher launcher) : IDisposable
         var name = IndexHelperHost.PipePrefix + Guid.NewGuid().ToString("N");
         var pipe = NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, maxNumberOfServerInstances: 1,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance,
-            inBufferSize: 0, outBufferSize: 0, OnlyYou());
+            inBufferSize: 0, outBufferSize: 0, PipeAccess());
         try
         {
             var answer = launcher.Start($"{IndexHelperHost.Argument} {name} {Environment.ProcessId}", out var helperId);
@@ -163,6 +169,8 @@ public sealed class IndexHelperClient(IHelperLauncher launcher) : IDisposable
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
+                // Starting it again would mean asking for admin, and waiting this long, on every scan.
+                _neverConnected = true;
                 return Failed("The fast-scan helper didn't connect.");
             }
 
@@ -182,12 +190,18 @@ public sealed class IndexHelperClient(IHelperLauncher launcher) : IDisposable
         }
     }
 
-    /// <summary>Your account can open the pipe; no other account can, and nothing on another PC can.</summary>
-    private static PipeSecurity OnlyYou()
+    /// <summary>
+    /// Who can open the pipe: your account, and administrators. On a standard account Windows asks for an admin's
+    /// password, so the helper runs as that admin rather than as you. Nothing on another PC can open it, and which
+    /// process may use it is decided by the helper's process ID once it connects.
+    /// </summary>
+    internal static PipeSecurity PipeAccess()
     {
         using var you = WindowsIdentity.GetCurrent();
         var security = new PipeSecurity();
         security.AddAccessRule(new PipeAccessRule(you.User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
             PipeAccessRights.FullControl, AccessControlType.Deny));
         return security;

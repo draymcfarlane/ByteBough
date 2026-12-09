@@ -143,7 +143,7 @@ public sealed class DriveIndex : IDirectoryReader
             return null;
         }
 
-        // The first child with this name (ignoring case), then the first of those that's a folder.
+        // The first child with this name (ignoring case); the folders among those are checked below.
         int low = 0, high = children.Count;
         while (low < high)
         {
@@ -158,14 +158,23 @@ public sealed class DriveIndex : IDirectoryReader
             }
         }
 
+        // In a case-sensitive folder (made by WSL, say) "Foo" and "foo" are two folders, so the exact name wins.
+        ulong? anyCase = null;
         for (var i = low; i < children.Count && string.Equals(children[i].Name, name, StringComparison.OrdinalIgnoreCase); i++)
         {
-            if (children[i].IsFolder)
+            if (!children[i].IsFolder)
+            {
+                continue;
+            }
+
+            if (string.Equals(children[i].Name, name, StringComparison.Ordinal))
             {
                 return children[i].FileId;
             }
+
+            anyCase ??= children[i].FileId;
         }
 
-        return null;
+        return anyCase;
     }
 }

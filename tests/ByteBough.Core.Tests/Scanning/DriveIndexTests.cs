@@ -139,6 +139,24 @@ public class DriveIndexTests
     }
 
     [Fact]
+    public void Folders_whose_names_differ_only_in_case_are_told_apart()
+    {
+        // A case-sensitive folder (made by WSL, say) can hold both "Foo" and "foo".
+        var index = new DriveIndex(@"C:\", Root,
+        [
+            Folder(10, Root, "src"),
+            Folder(11, 10, "Foo"),
+            File(12, 11, "upper.txt", 100),
+            Folder(13, 10, "foo"),
+            File(14, 13, "lower.txt", 100),
+        ]);
+
+        Assert.Equal("upper.txt", Assert.Single(index.Read(@"C:\src\Foo").Entries).Name);
+        Assert.Equal("lower.txt", Assert.Single(index.Read(@"C:\src\foo").Entries).Name);
+        Assert.Equal("upper.txt", Assert.Single(index.Read(@"C:\SRC\Foo").Entries).Name); // any case still finds "src"
+    }
+
+    [Fact]
     public async Task A_folder_scan_starts_below_the_drive_root()
     {
         var drive = new FakeDrive().File(@"Users\you\a.bin", 3 * MB).File(@"Users\you\b\c.bin", 1 * MB).File(@"Other\x.bin", 7 * MB);

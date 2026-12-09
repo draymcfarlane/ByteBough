@@ -258,6 +258,14 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
                         child.NotScanned = true;
                         child.MarkAncestorsHoldNotScanned();
                     }
+                    else if (IsUnknownLink(entry))
+                    {
+                        // A link whose kind fast scan couldn't read (a junction, or a OneDrive folder?): its contents
+                        // are unknown, so like an unreadable folder it isn't entered and can't be ticked as a whole.
+                        child.CouldNotRead = true;
+                        child.MarkAncestorsHoldUnreadable();
+                        _session.AddUnreadableFolder();
+                    }
                     else if (ShouldEnter(entry) && linkedTo is null)
                     {
                         (subfolders ??= []).Add(child);
@@ -339,6 +347,10 @@ public sealed class DirectoryWalker(IDirectoryReader reader, ILabeler labeler)
         /// </summary>
         private static bool ShouldEnter(DirectoryEntry folder) =>
             !folder.Attributes.HasFlag(FileAttributes.ReparsePoint) || IsCloudTag(folder.ReparseTag);
+
+        /// <summary>A reparse point with no tag: fast scan found its data stored elsewhere on the drive and didn't read it.</summary>
+        private static bool IsUnknownLink(DirectoryEntry folder) =>
+            folder.Attributes.HasFlag(FileAttributes.ReparsePoint) && folder.ReparseTag == 0;
 
         private void AddUnreadableSpace()
         {

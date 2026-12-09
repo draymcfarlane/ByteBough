@@ -35,7 +35,7 @@ internal sealed class MftParser(Action<IndexRecord> emit)
 
     private const ushort CompressedOrSparse = 0x0001 | 0x8000;
     private const byte DosNameOnly = 2;
-    private const uint JunctionTag = 0xA0000003;  // IO_REPARSE_TAG_MOUNT_POINT: listed, never followed
+    private const uint UnknownTag = 0; // a reparse point whose data wasn't read: the walker counts it as unreadable
     private const uint CompactedTag = 0x80000017; // IO_REPARSE_TAG_WOF: "compact /exe" and CompactOS
 
     // NTFS stores "has extended attributes" in this bit; Windows reuses the value for a cloud file's "recall on open".
@@ -199,7 +199,7 @@ internal sealed class MftParser(Action<IndexRecord> emit)
             attributes = FileAttributes.Normal; // what Windows reports for a file with no attributes set
         }
 
-        var tag = attributes.HasFlag(FileAttributes.ReparsePoint) ? file.ReparseTag ?? JunctionTag : 0;
+        var tag = attributes.HasFlag(FileAttributes.ReparsePoint) ? file.ReparseTag ?? UnknownTag : 0;
         var allocated = file.Allocated;
         if (tag == CompactedTag)
         {
@@ -359,8 +359,8 @@ internal sealed class MftParser(Action<IndexRecord> emit)
                 break;
 
             case ReparsePoint:
-                // Data stored elsewhere on the drive isn't fetched: the tag the walker treats as a junction is safe.
-                part.ReparseTag = !nonResident && value.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(value) : JunctionTag;
+                // Data stored elsewhere on the drive isn't fetched, so it could be a junction or a OneDrive folder.
+                part.ReparseTag = !nonResident && value.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(value) : UnknownTag;
                 break;
         }
 

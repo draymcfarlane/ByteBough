@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using ByteBough.Core.Labels;
 using ByteBough.Core.Scanning;
@@ -209,6 +211,71 @@ public class IndexHelperTests
 
         Assert.Equal(DriveIndexStatus.Failed, result.Status);
         Assert.False(client.Declined);
+    }
+
+    [Fact]
+    public async Task A_helper_that_never_connects_is_not_started_again_this_run()
+    {
+        // Otherwise every fast scan would ask for admin again and wait the whole timeout again.
+        var launcher = new FakeLauncher(SmallIndex) { RunsHelper = false };
+        using var client = new IndexHelperClient(launcher) { ConnectTimeout = TimeSpan.FromMilliseconds(300) };
+
+        var first = await client.ReadIndexAsync(@"C:\", Ct).WaitAsync(Wait, Ct);
+        var second = await client.ReadIndexAsync(@"D:\", Ct).WaitAsync(Wait, Ct);
+
+        Assert.Equal((DriveIndexStatus.Failed, DriveIndexStatus.Failed), (first.Status, second.Status));
+        Assert.Equal(1, launcher.Starts);
+    }
+
+    [Fact]
+    public void The_pipe_lets_in_a_helper_run_as_another_admin_account()
+    {
+        // On a standard account Windows asks for an admin's password, so the helper runs as that admin, not as you.
+        // Which process may use the pipe is still decided by the helper's process ID.
+        var admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        var rules = IndexHelperClient.PipeAccess().GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<PipeAccessRule>();
+
+        var rule = Assert.Single(rules, r => r.IdentityReference.Equals(admins) && r.AccessControlType == AccessControlType.Allow);
+
+        // The same rights, given to this test's account alone, are enough for the helper's kind of connection.
+        using var you = WindowsIdentity.GetCurrent();
+        var onlyThoseRights = new PipeSecurity();
+        onlyThoseRights.AddAccessRule(new PipeAccessRule(you.User!, rule.PipeAccessRights, AccessControlType.Allow));
+        var name = "ByteBough-index-" + Guid.NewGuid().ToString("N");
+        using var server = NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous, 0, 0, onlyThoseRights);
+        using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut);
+        client.Connect(TimeSpan.FromSeconds(5));
+        Assert.True(client.IsConnected);
+    }
+
+    [Fact]
+    public async Task A_folder_reached_through_a_link_uses_the_standard_scan_with_a_note()
+    {
+        // The index describes the drive in the path, but a junction or mount point leads somewhere else.
+        var launcher = new FakeLauncher(SmallIndex);
+        using var client = new IndexHelperClient(launcher);
+        var scanner = new FastScanner(client, _ => true, new EmptyReader(), goesThroughLink: path => path == @"C:\Docs");
+
+        var session = await ScanAsync(scanner, @"C:\Docs");
+
+        Assert.Equal(ScanMethod.Standard, session.Method);
+        Assert.Equal(FastScanWording.LinkedFolder, session.MethodNote);
+        Assert.Equal(0, launcher.Starts);
+    }
+
+    [Fact]
+    public void A_junction_and_folders_inside_it_go_through_a_link()
+    {
+        using var temp = new TempFolder();
+        temp.Folder(@"real\sub");
+        temp.Junction("link", "real");
+
+        Assert.True(FastScanner.GoesThroughLink(temp.PathOf("link")));
+        Assert.True(FastScanner.GoesThroughLink(temp.PathOf(@"link\sub")));
+        Assert.False(FastScanner.GoesThroughLink(temp.PathOf(@"real\sub")));
+        Assert.False(FastScanner.GoesThroughLink(temp.PathOf("missing")));
+        Assert.False(FastScanner.GoesThroughLink(Path.GetPathRoot(temp.Root)!));
     }
 
     [Fact]
